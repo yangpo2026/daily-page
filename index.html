@@ -82,6 +82,10 @@ tr.best td{background:var(--accent-soft)}
 .mark button{font:inherit;min-width:64px;border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:5px 12px;cursor:pointer;font-weight:600}
 .mark button.y[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:var(--card)}
 .mark button.n[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:var(--card)}
+.mark button.o[aria-pressed="true"]{background:var(--wait);border-color:var(--wait);color:var(--card)}
+.mark .b3{display:flex;flex-wrap:nowrap;gap:8px;flex:0 0 auto}
+.sum .gone{color:var(--wait);overflow-wrap:anywhere}
+.sum .gone code{font-family:var(--mono);font-size:12.5px;word-break:break-all}
 .mark button:disabled,.mark textarea:disabled{opacity:.5;cursor:not-allowed}
 .mark textarea{flex:1 1 240px;min-height:36px;font:inherit;font-size:14px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:vertical}
 .mark .st{flex-basis:100%;font-size:12.5px;color:var(--muted);min-height:1em}
@@ -472,8 +476,28 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     paint();row.appendChild(y);row.appendChild(n);row.appendChild(ta);row.appendChild(st);return row;
   }
 
+  /* “查完的”那页用：三个按钮 跟／观察／不要，可改选、再点一次取消；存法和上面 markRow 一样，只是取值不同。第一页不走这里 */
+  function markRow3(w,k,extra,dayOf,hint){
+    var m=marks[k]||{};var row=el("div","mark"),grp=el("div","b3"),bs=[];
+    DONE_BTN.forEach(function(p){var b=el("button",p[1],p[0]);b.type="button";b.onclick=function(){save({勾:(marks[k]||{}).勾===p[0]?"":p[0]})};bs.push([b,p[0]]);grp.appendChild(b)});
+    var ta=el("textarea");ta.id="memo-"+k;ta.placeholder=hint||"备注";ta.value=m.备注||"";
+    ta.setAttribute("aria-label","备注");
+    var old=null;if(m.勾&&DONE_V.indexOf(m.勾)<0)old=el("div","st","你以前在这页点的是老按钮“"+m.勾+"”，现在改成三个了，请重新点一下。");
+    var st=el("div","st",stText(k));stEls[k]=st;
+    function paint(){var v=(marks[k]||{}).勾;bs.forEach(function(x){x[0].setAttribute("aria-pressed",String(v===x[1]))})}
+    function save(patch){
+      var t=nowStr();
+      var next=Object.assign({地址:w.地址,哪天的页:dayOf||cur,勾:"",备注:""},marks[k]||{},patch,extra||{},{时:t});
+      marks[k]=next;dirty[k]=t;if(old&&DONE_V.indexOf(next.勾)>=0){old.remove();old=null}paint();renderSum();doneSum();st.textContent=stText(k);
+      saveLocal();kickSync();
+    }
+    ta.onchange=function(){save({备注:ta.value.trim()})};
+    paint();row.appendChild(grp);row.appendChild(ta);if(old)row.appendChild(old);row.appendChild(st);return row;
+  }
+
   /* ---------- 第二个主页面：查完的（两份页面这一段一字不差，只有 getData 各写各的） ---------- */
   var page="今天",doneDays=[],doneCur=null,doneCache={},doneIdx={},doneState="等";
+  var DONE_BTN=[["跟","y"],["观察","o"],["不要","n"]],DONE_V=DONE_BTN.map(function(p){return p[0]}); /* “查完的”那页的三种取值 */
   var WORD_WAIT="你勾了要，我再去查，结果在‘查完的’那页",WORD_DONE="已查完，去‘查完的’那页看",WORD_OLD="这是你跟过的庄的新号，不另查钱包";
   /* 老庄新号：数据里写了“来源”就认它；早先出的数据没有这个键，就看有没有“庄”这一栏 */
   function isOld(w){return w.来源?w.来源==="老庄新号":w.庄!==undefined}
@@ -564,7 +588,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       fb.onclick=function(){pre.hidden=!pre.hidden;fb.textContent=pre.hidden?"看全文":"收起全文"};
       var fw=el("div","box");fw.appendChild(fb);if(w.全文说明)fw.appendChild(el("p","miss",w.全文说明));c.appendChild(fw);
     }else c.appendChild(el("p","miss",w.全文说明||"没有全文"));
-    c.appendChild(markRow(w,doneKey(w.地址),{哪页:"查完"},doneCur,"备注：看完查的结果想说什么写一句"));
+    c.appendChild(markRow3(w,doneKey(w.地址),{哪页:"查完"},doneCur,"备注：写上庄名；别的想说的也写这里"));
     if(pre)c.appendChild(pre);
     return c;
   }
@@ -575,10 +599,12 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     var d=doneCache[doneCur];
     if(!d){S.appendChild(el("span","warn",doneCur+" 这一天查完的数据没读到。刷新一下再试；还不行就告诉总窗口。"));return null}
     var ws=d.钱包||[],wait=d.在查||[];
-    var n=ws.filter(function(w){var m=marks[doneKey(w.地址)];return m&&m.勾}).length;
+    var n=ws.filter(function(w){var m=marks[doneKey(w.地址)];return m&&DONE_V.indexOf(m.勾)>=0}).length;
     var l1=el("span");l1.append(doneCur+" 查完 ",el("b",null,ws.length)," 个，你已经勾了 ",el("b",null,n)," 个；在查还没出的 ",el("b",null,wait.length)," 个。");S.appendChild(l1);
+    var gone=(d.追踪不到已拿掉||[]).filter(function(x){return x&&x.地址});
+    if(gone.length){var g=el("span","gone");g.append("这几个追踪不到、已拿掉：");gone.forEach(function(x,i){if(i)g.append("；");g.appendChild(el("code",null,x.地址));g.append(" "+(x.原因||"原因没写"))});S.appendChild(g)}
     (d.顶栏||[]).forEach(function(t){S.appendChild(el("span",/注意|不全|读不了/.test(t)?"warn":null,t))});
-    S.appendChild(el("span","note","生成时间 "+(d.生成||"")+"。这一页的要／不要和第一页的分开记。"));
+    S.appendChild(el("span","note","生成时间 "+(d.生成||"")+"。这一页的跟／观察／不要和第一页的分开记。"));
     return d;
   }
   function renderDone(){
