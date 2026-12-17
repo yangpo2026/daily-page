@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>每日一页</title>
+<style>
+:root{
+  /* 版式：单栏账本，左边一条色带表示判断，数字等宽对齐 */
+  --paper:#f4f5f2; --card:#ffffff; --ink:#1c2321; --muted:#66706b; --line:#d9ddd6;
+  --accent:#0f5c4c; --accent-soft:#e2efe9;
+  --good:#1d7a46; --bad:#b3372e; --wait:#a86a00;
+  --display:"Noto Serif SC","Songti SC","SimSun",serif;
+  --body:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#141917; --card:#1d2421; --ink:#e6ebe7; --muted:#96a39c; --line:#313b36;
+    --accent:#6fc9ae; --accent-soft:#1f332d;
+    --good:#5fc48a; --bad:#ee8076; --wait:#e0ac4a;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#141917; --card:#1d2421; --ink:#e6ebe7; --muted:#96a39c; --line:#313b36;
+  --accent:#6fc9ae; --accent-soft:#1f332d;
+  --good:#5fc48a; --bad:#ee8076; --wait:#e0ac4a;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.65}
+main{max-width:900px;margin:0 auto;padding:20px 16px 80px;display:flex;flex-direction:column;gap:18px}
+header.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:baseline;justify-content:space-between}
+h1{font-family:var(--display);font-size:26px;margin:0;font-weight:700;letter-spacing:.02em}
+select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.sum{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.sum b{font-variant-numeric:tabular-nums}
+.sum .warn{color:var(--wait)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 12px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--paper)}
+h2{font-family:var(--display);font-size:19px;margin:14px 0 0;padding-bottom:6px;border-bottom:2px solid var(--ink);text-wrap:balance}
+h2 small{font-family:var(--body);font-weight:400;font-size:13px;color:var(--muted);margin-left:8px}
+.note{color:var(--muted);font-size:13.5px;margin:0}
+.grp{font-size:13.5px;color:var(--accent);font-weight:600;margin:6px 0 -8px}
+.w{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.w.v-yes{border-left-color:var(--good)} .w.v-no{border-left-color:var(--bad)} .w.v-wait{border-left-color:var(--wait)}
+.addr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.addr code{font-family:var(--mono);font-size:13px;word-break:break-all}
+.addr .n{color:var(--muted);font-variant-numeric:tabular-nums}
+.chip{font-size:12.5px;border-radius:4px;padding:1px 7px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+button.copy{font:inherit;font-size:12.5px;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:4px;padding:1px 8px;cursor:pointer}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.one{margin:0;font-size:15.5px}
+dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:14px}
+dt{color:var(--muted)} dd{margin:0}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;min-width:100%}
+th,td{padding:3px 10px 3px 0;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+td.pos{color:var(--good);font-weight:600} td.neg{color:var(--bad)}
+.judge{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}
+.judge div{border-top:1px dashed var(--line);padding-top:6px}
+.judge .who{color:var(--muted);font-size:12.5px}
+.judge .v{font-weight:700}
+.v.yes{color:var(--good)} .v.no{color:var(--bad)} .v.wait{color:var(--wait)}
+.miss{font-size:13px;color:var(--muted);margin:0}
+.mark{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding-top:10px}
+.mark button{font:inherit;min-width:64px;border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:5px 12px;cursor:pointer;font-weight:600}
+.mark button.y[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:var(--card)}
+.mark button.n[aria-pressed="true"]{background:var(--bad);border-color:var(--bad);color:var(--card)}
+.mark button:disabled,.mark textarea:disabled{opacity:.5;cursor:not-allowed}
+.mark textarea{flex:1 1 240px;min-height:36px;font:inherit;font-size:14px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:vertical}
+.mark .st{flex-basis:100%;font-size:12.5px;color:var(--muted);min-height:1em}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600}
+details ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}
+details li{margin:4px 0;word-break:break-all}
+@media (max-width:520px){.judge{grid-template-columns:1fr} h1{font-size:22px}}
+@media (prefers-reduced-motion:no-preference){.mark button{transition:background .12s}}
+.gate{max-width:420px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 20px;display:flex;flex-direction:column;gap:12px}
+.gate h1{font-size:22px}
+.gate input[type=password]{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
+.gate button{font:inherit;font-weight:600;border:1.5px solid var(--accent);background:var(--accent);color:var(--paper);border-radius:6px;padding:7px 14px;cursor:pointer}
+.gate button:disabled{opacity:.6;cursor:wait}
+.gate .msg{min-height:1.4em;font-size:13.5px;color:var(--bad);margin:0}
+.gate label.rem{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.right{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<form class="gate" id="gate" hidden autocomplete="off">
+  <h1>每日一页</h1>
+  <label for="pw">请输入密码</label>
+  <input type="password" id="pw" autocomplete="current-password">
+  <label class="rem"><input type="checkbox" id="rem"> 这台电脑记住（下次不用再输）</label>
+  <button type="submit" id="go">进入</button>
+  <p class="msg" id="gmsg" role="alert"></p>
+</form>
+<main id="main" hidden>
+  <header class="top">
+    <h1>自由系统每日钱包</h1>
+    <span class="right">
+      <label>看哪天 <select id="day"></select></label>
+      <a class="out" id="out" role="button" tabindex="0">退出这台电脑</a>
+    </span>
+  </header>
+  <section class="sum" id="sum"><span>正在读今天这一页……</span></section>
+  <div class="tabs" id="tabs"></div>
+  <div id="list" style="display:flex;flex-direction:column;gap:14px"></div>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e}
+  var VERD={"要":"yes","只跟一部分":"yes","不要":"no","再看":"wait","看不准":"wait"};
+  var days=[],cur=null,data=null,marks={},filter="全部";
+  var te=new TextEncoder(),td=new TextDecoder();
+  var KEY=null,salt=null,cfg=null,dirty={},stEls={};
+  var LS_K="zy.k",LS_M="zy.m";
+
+  /* ---------- 加密解密：只用浏览器自带的，不引外面的库 ---------- */
+  function b2s(u){var s="";for(var i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+  function s2b(s){var bin=atob(String(s).replace(/\s/g,"")),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+  function openBox(u,name){
+    return crypto.subtle.decrypt({name:"AES-GCM",iv:u.subarray(0,12),additionalData:te.encode(name)},KEY,u.subarray(12))
+      .then(function(pt){return JSON.parse(td.decode(pt))});
+  }
+  function sealBox(obj,name){
+    var iv=crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.encrypt({name:"AES-GCM",iv:iv,additionalData:te.encode(name)},KEY,te.encode(JSON.stringify(obj)))
+      .then(function(ct){var c=new Uint8Array(ct),o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return o});
+  }
+  function netErr(){var e=new Error("网络");e.net=true;return e}
+  function getRaw(name){
+    return fetch(name,{cache:"no-store"}).then(function(r){if(!r.ok)throw netErr();return r.arrayBuffer()},function(){throw netErr()})
+      .then(function(b){return new Uint8Array(b)});
+  }
+  function getEnc(name){return getRaw(name).then(function(u){return openBox(u,name)})}
+
+  /* ---------- 密码门 ---------- */
+  function savedKey(){try{return localStorage.getItem(LS_K)||sessionStorage.getItem(LS_K)}catch(e){return null}}
+  function forgetKey(){try{localStorage.removeItem(LS_K)}catch(e){}try{sessionStorage.removeItem(LS_K)}catch(e){}}
+  function showGate(msg){$("main").hidden=true;$("gate").hidden=false;$("gmsg").textContent=msg||"";$("pw").focus()}
+  function enter(raw){
+    var k;
+    return crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt","decrypt"])
+      .then(function(x){k=x;return getRaw("data/days.bin")})
+      .then(function(u){KEY=k;return openBox(u,"data/days.bin").catch(function(e){KEY=null;throw e})})
+      .then(function(d){
+        return getEnc("sync.bin").catch(function(){return null}).then(function(c){
+          cfg=(c&&c.仓库&&c.钥匙)?c:null;
+          return loadLocal();
+        }).then(function(){$("gate").hidden=true;$("main").hidden=false;start(d)});
+      });
+  }
+  function boot(){
+    if(!(window.crypto&&crypto.subtle)){showGate("这个页面要用 https 开头的网址打开才能用。");$("go").disabled=true;return}
+    fetch("salt.json",{cache:"no-store"}).then(function(r){return r.json()}).then(function(s){
+      salt=s;var k=savedKey();
+      if(!k){showGate();return}
+      return enter(s2b(k)).catch(function(e){if(e&&e.net){showGate("网络不通，没读到内容，等会儿刷新再试。")}else{forgetKey();showGate()}});
+    }).catch(function(){showGate("页面没读全，刷新一下再试。")});
+  }
+  $("gate").addEventListener("submit",function(ev){
+    ev.preventDefault();
+    var pw=$("pw").value.trim();if(!pw||!salt)return;
+    $("go").disabled=true;$("gmsg").textContent="正在核对……";
+    var raw;
+    crypto.subtle.importKey("raw",te.encode(pw),"PBKDF2",false,["deriveBits"])
+      .then(function(base){return crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:s2b(salt.盐),iterations:salt.次数},base,256)})
+      .then(function(bits){raw=new Uint8Array(bits);return enter(raw)})
+      .then(function(){
+        $("pw").value="";$("gmsg").textContent="";
+        try{($("rem").checked?localStorage:sessionStorage).setItem(LS_K,b2s(raw))}catch(e){}
+      })
+      .catch(function(e){$("gmsg").textContent=(e&&e.net)?"网络不通，没读到内容，等会儿再试。":"密码不对，再试一次。";$("pw").select()})
+      .then(function(){$("go").disabled=false});
+  });
+  function logout(){forgetKey();location.reload()}
+  $("out").onclick=logout;$("out").onkeydown=function(e){if(e.key==="Enter")logout()};
+
+  /* ---------- 勾选存在这台电脑（加密后放浏览器里） ---------- */
+  var FIELDS=["地址","哪天的页","勾","备注","时"];
+  function clean(v){var o={};FIELDS.forEach(function(f){o[f]=v[f]==null?"":String(v[f])});return o}
+  function mergeIn(list){
+    var n=0;if(!list||typeof list!=="object")return 0;
+    if(!Array.isArray(list))list=Object.keys(list).map(function(k){return list[k]});
+    list.forEach(function(v){
+      if(!v||typeof v!=="object"||!v.地址)return;
+      var c=marks[v.地址];
+      if(!c||String(v.时||"")>String(c.时||"")){marks[v.地址]=clean(v);delete dirty[v.地址];n++}
+    });
+    return n;
+  }
+  function loadLocal(){
+    var s=null;try{s=localStorage.getItem(LS_M)}catch(e){}
+    if(!s)return Promise.resolve();
+    return openBox(s2b(s),"本机勾选").then(function(o){marks=o.勾选||{};dirty=o.待传||{}})
+      .catch(function(){try{localStorage.setItem(LS_M+".old",s)}catch(e){}});
+  }
+  var localChain=Promise.resolve();
+  function saveLocal(){
+    localChain=localChain.then(function(){return sealBox({勾选:marks,待传:dirty},"本机勾选")})
+      .then(function(b){localStorage.setItem(LS_M,b2s(b))}).catch(function(){});
+    return localChain;
+  }
+  window.addEventListener("storage",function(e){
+    if(e.key!==LS_M||!e.newValue||!KEY)return;
+    openBox(s2b(e.newValue),"本机勾选").then(function(o){
+      var other=o.勾选||{},od=o.待传||{},n=mergeIn(other);
+      Object.keys(od).forEach(function(a){if(marks[a]&&marks[a].时===od[a])dirty[a]=od[a]});
+      if(n)render();
+    }).catch(function(){});
+  });
+  function pad(n){return String(n).padStart(2,"0")}
+  function nowStr(){var d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())}
+  function dirtyN(){return Object.keys(dirty).length}
+
+  /* ---------- 勾选同步到不公开的仓库：先取云端最新、按“时”合并、再带 sha 上传，撞了重试 ---------- */
+  var syncing=false,again=false,syncErr="",lastOk="";
+  function ghErr(m){var e=new Error(m);e.gh=true;return e}
+  function ghReason(st){
+    if(st===401)return "同步钥匙不对或已过期";
+    if(st===403)return "同步钥匙没有读写权限，或请求太频繁";
+    if(st===404)return "找不到存勾选的仓库，或钥匙没有它的权限";
+    return "存勾选的地方返回 "+st;
+  }
+  function ghFetch(method,body){
+    var url="https://api.github.com/repos/"+cfg.仓库+"/contents/"+(cfg.文件||"marks.json");
+    var h={"Authorization":"Bearer "+cfg.钥匙,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"};
+    var opt={method:method,headers:h,cache:"no-store",referrerPolicy:"no-referrer"};
+    if(body){h["Content-Type"]="application/json";opt.body=JSON.stringify(body)}
+    return fetch(url,opt).catch(function(){throw ghErr("网络不通")});
+  }
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+  async function syncOnce(){
+    for(var i=0;i<5;i++){
+      var r=await ghFetch("GET"),sha=null,remote=[];
+      if(r.status!==404){
+        if(!r.ok)throw ghErr(ghReason(r.status));
+        var j;try{j=await r.json()}catch(e){throw ghErr("云端返回的内容读不懂")}
+        if(!j||!j.sha)throw ghErr("云端返回的内容读不懂");
+        sha=j.sha;
+        try{remote=JSON.parse(td.decode(s2b(j.content||"")))}catch(e){throw ghErr("云端那份勾选读不懂，没敢覆盖")}
+      }
+      if(mergeIn(remote)){saveLocal();render();refreshSt()}
+      /* 本机有、云端没有或云端更旧的，也算要补传 */
+      var rm={};(Array.isArray(remote)?remote:[]).forEach(function(v){if(v&&v.地址)rm[v.地址]=String(v.时||"")});
+      Object.keys(marks).forEach(function(a){var t=String(marks[a].时||"");if(!dirty[a]&&(rm[a]==null||rm[a]<t))dirty[a]=marks[a].时});
+      if(!dirtyN())return;
+      var snap=Object.assign({},dirty);
+      var list=Object.keys(marks).sort().map(function(a){return marks[a]});
+      var body={message:"勾选 "+nowStr(),content:b2s(te.encode(JSON.stringify(list,null,1)))};
+      if(sha)body.sha=sha;
+      var p=await ghFetch("PUT",body);
+      if(p.ok){Object.keys(snap).forEach(function(a){if(dirty[a]===snap[a])delete dirty[a]});saveLocal();return}
+      if(p.status===409||p.status===422){await sleep(300*(i+1));continue}
+      throw ghErr(ghReason(p.status));
+    }
+    throw ghErr("别的电脑同时在存，撞了几次没对上");
+  }
+  function kickSync(){
+    if(!cfg||!KEY)return;
+    if(syncing){again=true;return}
+    syncing=true;
+    syncOnce().then(function(){syncErr="";lastOk=nowStr().slice(11,16)},function(e){syncErr=(e&&e.gh)?e.message:"程序出错了"})
+      .then(function(){syncing=false;if(data)renderSum();refreshSt();if(again){again=false;kickSync()}});
+  }
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")kickSync()});
+  window.addEventListener("online",kickSync);
+  window.addEventListener("pageshow",function(e){if(e.persisted)kickSync()});
+  setInterval(function(){if(dirtyN()||syncErr)kickSync()},60000);
+
+  /* ---------- 页面本身（和原来那页一样） ---------- */
+  function dayFromHash(){var h=location.hash.replace("#","");return /^d-\d{8}$/.test(h)?h.slice(2,6)+"-"+h.slice(6,8)+"-"+h.slice(8,10):null}
+
+  function start(d){
+    days=d.days||[];var sel=$("day");sel.textContent="";
+    days.forEach(function(x){var o=el("option",null,x);o.value=x;sel.appendChild(o)});
+    var want=dayFromHash();cur=(want&&days.indexOf(want)>=0)?want:days[0];
+    sel.value=cur;sel.onchange=function(){location.hash="d-"+sel.value.replace(/-/g,"")};
+    window.addEventListener("hashchange",function(){var w=dayFromHash();if(w&&days.indexOf(w)>=0&&w!==cur){cur=w;sel.value=w;loadDay()}});
+    loadDay();kickSync();
+  }
+
+  function loadDay(){
+    $("list").textContent="";var want=cur;
+    getEnc("data/"+want+".bin").then(function(d){if(want!==cur)return;data=d;render()})
+      .catch(function(){$("sum").textContent=want+" 这一天的数据没读到。刷新一下再试；还不行就告诉总窗口。"});
+  }
+
+  function allWallets(){var a=[];(data.块||[]).forEach(function(b){(b.钱包||[]).forEach(function(w){a.push(w)})});return a}
+
+
+  function renderSum(){
+    var s=$("sum");s.textContent="";var ws=allWallets();
+    var done=ws.filter(function(w){return marks[w.地址]&&marks[w.地址].勾}).length;
+    var l1=el("span");l1.append("今天交给你 ",el("b",null,ws.length)," 个，你已经勾了 ",el("b",null,done)," 个。");
+    s.appendChild(l1);
+    (data.顶栏||[]).forEach(function(t){s.appendChild(el("span",/没查|注意|停了|换号/.test(t)?"warn":null,t))});
+    var line=el("span",null,"");line.id="syncline";
+    if(!cfg){line.className="warn";line.textContent="勾选暂时只存在这台电脑，还没开同步"}
+    else if(syncErr){line.className="warn";line.textContent=dirtyN()?("有 "+dirtyN()+" 个勾选没存上，回头自动补传（"+syncErr+"）"):("勾选同步没连上，回头自动再试（"+syncErr+"）")}
+    else if(syncing){line.className="note";line.textContent="正在同步勾选……"}
+    else if(lastOk){line.className="note";line.textContent="勾选已同步 "+lastOk}
+    if(line.textContent)s.appendChild(line);
+    s.appendChild(el("span","note","生成时间 "+(data.生成||"")+"。怎么设跟单你自己定，这里只给数据。"));
+  }
+
+  function renderTabs(){
+    var t=$("tabs");t.textContent="";
+    ["全部","还没勾","勾了要","勾了不要"].forEach(function(name){
+      var b=el("button",null,name);b.type="button";b.setAttribute("aria-pressed",String(filter===name));
+      b.onclick=function(){filter=name;render()};t.appendChild(b);
+    });
+  }
+
+  function pass(w){
+    var m=marks[w.地址]&&marks[w.地址].勾;
+    if(filter==="还没勾")return !m; if(filter==="勾了要")return m==="要"; if(filter==="勾了不要")return m==="不要"; return true;
+  }
+
+  function tierTable(rows){
+    var wrap=el("div","tw"),tb=el("table"),hr=el("tr");
+    ["档","买了几个币","赚了几个","照着跟扣一成磨损"].forEach(function(h){hr.appendChild(el("th",null,h))});
+    tb.appendChild(hr);
+    rows.forEach(function(r){
+      var tr=el("tr");tr.appendChild(el("td",null,r.档));tr.appendChild(el("td",null,r.币数));tr.appendChild(el("td",null,r.赚的));
+      var v=Number(r.跟单盈亏),td=el("td",v>0?"pos":(v<0?"neg":null),isFinite(v)?((v>0?"+":"")+v.toFixed(1)+" "+(r.单位||"美元")):String(r.跟单盈亏));
+      tr.appendChild(td);tb.appendChild(tr);
+    });
+    wrap.appendChild(tb);return wrap;
+  }
+
+  function judgeBox(who,j){
+    var d=el("div");d.appendChild(el("span","who",who+"："));
+    if(!j||!j.判){d.appendChild(el("span","v wait","还没判"));return d}
+    d.appendChild(el("span","v "+(VERD[j.判]||"wait"),j.判));
+    if(j.理由)d.appendChild(el("div",null,j.理由));return d;
+  }
+
+  function card(w,i){
+    var mine=(w.我&&w.我.判)||"";var c=el("article","w v-"+(VERD[mine]||"wait"));c.id="w-"+w.地址;
+    var a=el("div","addr");a.appendChild(el("span","n",i+"."));a.appendChild(el("code",null,w.地址));
+    var cp=el("button","copy","复制");cp.type="button";
+    cp.onclick=function(){navigator.clipboard.writeText(w.地址).then(function(){cp.textContent="已复制";setTimeout(function(){cp.textContent="复制"},1200)}).catch(function(){cp.textContent="复制不了，请手动选"})};
+    a.appendChild(cp);
+    if(w.庄)a.appendChild(el("span","chip","庄："+w.庄));
+    if(w.组)a.appendChild(el("span","chip","同一伙："+w.组));
+    c.appendChild(a);
+    if(w.一句话)c.appendChild(el("p","one",w.一句话));
+    var dl=el("dl");
+    [["凭什么认","凭什么"],["号里的钱","号里的钱"],["最近一笔","最近一笔"],["稳不稳","稳不稳"],["还能不能追","能不能追"]].forEach(function(p){
+      if(w[p[1]]){dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,w[p[1]]))}
+    });
+    if(dl.children.length)c.appendChild(dl);
+    if(w.分档&&w.分档.length)c.appendChild(tierTable(w.分档));
+    var j=el("div","judge");j.appendChild(judgeBox("我",w.我));j.appendChild(judgeBox("Codex",w.Codex));c.appendChild(j);
+    if(w.没查&&w.没查.length)c.appendChild(el("p","miss","没查的："+w.没查.join("；")));
+    c.appendChild(markRow(w));
+    return c;
+  }
+
+
+  function stText(a){
+    var m=marks[a];if(!m||!m.时)return "";
+    if(dirty[a]){if(!cfg)return "已存在这台电脑 "+m.时;return syncErr?"没存上，回头自动补传":"正在保存……"}
+    return "已保存 "+m.时;
+  }
+  function refreshSt(){Object.keys(stEls).forEach(function(a){stEls[a].textContent=stText(a)})}
+
+  function markRow(w){
+    var m=marks[w.地址]||{};var row=el("div","mark");
+    var y=el("button","y","要"),n=el("button","n","不要");y.type=n.type="button";
+    var ta=el("textarea");ta.id="memo-"+w.地址;ta.placeholder="备注：想说什么写一句（比如：市值太低、只跟 3 万以上）";ta.value=m.备注||"";
+    ta.setAttribute("aria-label","备注");
+    var st=el("div","st",stText(w.地址));stEls[w.地址]=st;
+    function paint(){var v=(marks[w.地址]||{}).勾;y.setAttribute("aria-pressed",String(v==="要"));n.setAttribute("aria-pressed",String(v==="不要"))}
+    function save(patch){
+      var t=nowStr();
+      var next=Object.assign({地址:w.地址,哪天的页:cur,勾:"",备注:""},marks[w.地址]||{},patch,{时:t});
+      marks[w.地址]=next;dirty[w.地址]=t;paint();renderSum();st.textContent=stText(w.地址);
+      saveLocal();kickSync();
+    }
+    y.onclick=function(){save({勾:(marks[w.地址]||{}).勾==="要"?"":"要"})};
+    n.onclick=function(){save({勾:(marks[w.地址]||{}).勾==="不要"?"":"不要"})};
+    ta.onchange=function(){save({备注:ta.value.trim()})};
+    paint();row.appendChild(y);row.appendChild(n);row.appendChild(ta);row.appendChild(st);return row;
+  }
+
+  function render(){
+    if(!data)return;
+    var act=document.activeElement;if(act&&act.tagName==="TEXTAREA")return; /* 正在写备注时不重画 */
+    stEls={};renderSum();renderTabs();
+    var L=$("list");L.textContent="";var i=0;
+    (data.块||[]).forEach(function(b){
+      var ws=(b.钱包||[]).filter(pass);
+      var h=el("h2",null,b.名);h.appendChild(el("small",null,(b.钱包||[]).length+" 个"));L.appendChild(h);
+      if(b.说明)L.appendChild(el("p","note",b.说明));
+      if(!ws.length){L.appendChild(el("p","note",(b.钱包||[]).length?"这一块在当前筛选下没有。":"今天这一块没有。"));return}
+      var lastG=null;
+      ws.forEach(function(w){
+        if(w.组&&w.组!==lastG){L.appendChild(el("p","grp","下面几个买的币像一伙："+w.组))}
+        lastG=w.组||null;i++;L.appendChild(card(w,i));
+      });
+    });
+    if(data.没交&&data.没交.length){
+      var d=el("details"),s=el("summary",null,"没交给你的 "+data.没交.length+" 个（留底，可翻）");d.appendChild(s);
+      var ul=el("ul");data.没交.forEach(function(x){ul.appendChild(el("li",null,x.地址+"："+(x.原因||"")))});d.appendChild(ul);L.appendChild(d);
+    }
+  }
+
+
+  boot();
+})();
+</script>
+</body>
+</html>
