@@ -71,6 +71,13 @@ td.pos{color:var(--good);font-weight:600} td.neg{color:var(--bad)}
 .judge .v{font-weight:700}
 .v.yes{color:var(--good)} .v.no{color:var(--bad)} .v.wait{color:var(--wait)}
 .miss{font-size:13px;color:var(--muted);margin:0}
+.sub{font-size:13px;color:var(--muted);margin:0;font-weight:600}
+.how{margin:0;font-size:14px}
+tr.best td{background:var(--accent-soft)}
+.lst{margin:0;padding:0;list-style:none;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.lst code{font-family:var(--mono);font-size:12.5px;word-break:break-all}
+.box{border-top:1px dashed var(--line);padding-top:6px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.gbox{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:6px}
 .mark{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding-top:10px}
 .mark button{font:inherit;min-width:64px;border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;padding:5px 12px;cursor:pointer;font-weight:600}
 .mark button.y[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:var(--card)}
@@ -83,6 +90,20 @@ summary{cursor:pointer;font-weight:600}
 details ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}
 details li{margin:4px 0;word-break:break-all}
 @media (max-width:520px){.judge{grid-template-columns:1fr} h1{font-size:22px}}
+@media (max-width:520px){table{font-size:12.5px} th,td{padding-right:6px} th{white-space:normal;vertical-align:bottom} td:first-child{white-space:normal}}
+/* 两个主页面的页签、第二页（查完的）用到的样子 */
+[hidden]{display:none!important}
+.pages{display:flex;gap:6px;border-bottom:2px solid var(--ink)}
+.pages button{font:inherit;font-family:var(--display);font-size:17px;font-weight:700;border:1px solid var(--line);border-bottom:none;background:transparent;color:var(--muted);border-radius:8px 8px 0 0;padding:6px 16px;cursor:pointer}
+.pages button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.pg{display:flex;flex-direction:column;gap:18px;min-width:0}
+.w,.sum,.gbox{min-width:0}
+dd{min-width:0;overflow-wrap:anywhere}
+.lst li,.one,.how,.miss{overflow-wrap:anywhere}
+.lst .n{color:var(--muted);font-variant-numeric:tabular-nums}
+.bad{margin:0;font-size:13.5px;color:var(--bad);font-weight:600;overflow-wrap:anywhere}
+button.more{align-self:flex-start}
+pre.full{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px 12px;max-height:80vh;overflow:auto}
 @media (prefers-reduced-motion:no-preference){.mark button{transition:background .12s}}
 .gate{max-width:420px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 20px;display:flex;flex-direction:column;gap:12px}
 .gate h1{font-size:22px}
@@ -93,7 +114,6 @@ details li{margin:4px 0;word-break:break-all}
 .gate label.rem{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .right{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
 a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline}
-[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -109,13 +129,24 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
   <header class="top">
     <h1>自由系统每日钱包</h1>
     <span class="right">
-      <label>看哪天 <select id="day"></select></label>
+      <label id="daylab">看哪天 <select id="day"></select></label>
       <a class="out" id="out" role="button" tabindex="0">退出这台电脑</a>
     </span>
   </header>
+  <nav class="pages" aria-label="主页面">
+    <button type="button" id="pg1" aria-pressed="true">今天的钱包</button>
+    <button type="button" id="pg2" aria-pressed="false">查完的</button>
+  </nav>
+  <div class="pg" id="page1">
   <section class="sum" id="sum"><span>正在读今天这一页……</span></section>
   <div class="tabs" id="tabs"></div>
   <div id="list" style="display:flex;flex-direction:column;gap:14px"></div>
+  </div>
+  <div class="pg" id="page2" hidden>
+    <label id="day2lab" hidden>看哪天查完的 <select id="day2"></select></label>
+    <section class="sum" id="sum2"><span>正在读查完的……</span></section>
+    <div id="list2" style="display:flex;flex-direction:column;gap:14px"></div>
+  </div>
 </main>
 <script>
 (function(){
@@ -145,6 +176,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       .then(function(b){return new Uint8Array(b)});
   }
   function getEnc(name){return getRaw(name).then(function(u){return openBox(u,name)})}
+  function getData(name){return getEnc("data/"+name+".bin")}
 
   /* ---------- 密码门 ---------- */
   function savedKey(){try{return localStorage.getItem(LS_K)||sessionStorage.getItem(LS_K)}catch(e){return null}}
@@ -190,14 +222,15 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
 
   /* ---------- 勾选存在这台电脑（加密后放浏览器里） ---------- */
   var FIELDS=["地址","哪天的页","勾","备注","时"];
-  function clean(v){var o={};FIELDS.forEach(function(f){o[f]=v[f]==null?"":String(v[f])});return o}
+  function clean(v){var o={};FIELDS.forEach(function(f){o[f]=v[f]==null?"":String(v[f])});if(v.哪页)o.哪页=String(v.哪页);return o}
+  function mkey(v){return v.哪页==="查完"?"查完:"+v.地址:v.地址} /* 第二页的勾选单独记一条，不盖第一页的 */
   function mergeIn(list){
     var n=0;if(!list||typeof list!=="object")return 0;
     if(!Array.isArray(list))list=Object.keys(list).map(function(k){return list[k]});
     list.forEach(function(v){
       if(!v||typeof v!=="object"||!v.地址)return;
-      var c=marks[v.地址];
-      if(!c||String(v.时||"")>String(c.时||"")){marks[v.地址]=clean(v);delete dirty[v.地址];n++}
+      var k=mkey(v),c=marks[k];
+      if(!c||String(v.时||"")>String(c.时||"")){marks[k]=clean(v);delete dirty[k];n++}
     });
     return n;
   }
@@ -254,7 +287,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       }
       if(mergeIn(remote)){saveLocal();render();refreshSt()}
       /* 本机有、云端没有或云端更旧的，也算要补传 */
-      var rm={};(Array.isArray(remote)?remote:[]).forEach(function(v){if(v&&v.地址)rm[v.地址]=String(v.时||"")});
+      var rm={};(Array.isArray(remote)?remote:[]).forEach(function(v){if(v&&v.地址)rm[mkey(v)]=String(v.时||"")});
       Object.keys(marks).forEach(function(a){var t=String(marks[a].时||"");if(!dirty[a]&&(rm[a]==null||rm[a]<t))dirty[a]=marks[a].时});
       if(!dirtyN())return;
       var snap=Object.assign({},dirty);
@@ -289,7 +322,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     var want=dayFromHash();cur=(want&&days.indexOf(want)>=0)?want:days[0];
     sel.value=cur;sel.onchange=function(){location.hash="d-"+sel.value.replace(/-/g,"")};
     window.addEventListener("hashchange",function(){var w=dayFromHash();if(w&&days.indexOf(w)>=0&&w!==cur){cur=w;sel.value=w;loadDay()}});
-    loadDay();kickSync();
+    loadDay();loadDone();kickSync();
   }
 
   function loadDay(){
@@ -334,11 +367,41 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     ["档","买了几个币","赚了几个","照着跟扣一成磨损"].forEach(function(h){hr.appendChild(el("th",null,h))});
     tb.appendChild(hr);
     rows.forEach(function(r){
-      var tr=el("tr");tr.appendChild(el("td",null,r.档));tr.appendChild(el("td",null,r.币数));tr.appendChild(el("td",null,r.赚的));
+      var tr=el("tr",r.标?"best":null),t0=el("td",null,r.档);if(r.标){t0.append(" ");t0.appendChild(el("span","chip",r.标))}
+      tr.appendChild(t0);tr.appendChild(el("td",null,r.币数));tr.appendChild(el("td",null,r.赚的));
       var v=Number(r.跟单盈亏),td=el("td",v>0?"pos":(v<0?"neg":null),isFinite(v)?((v>0?"+":"")+v.toFixed(1)+" "+(r.单位||"美元")):String(r.跟单盈亏));
       tr.appendChild(td);tb.appendChild(tr);
     });
     wrap.appendChild(tb);return wrap;
+  }
+
+  /* 分档块：每个钱包、每一伙都带；没有战绩的照实写一句 */
+  function tierBlock(rows,note,title){
+    var f=document.createDocumentFragment();
+    if(rows&&rows.length){
+      f.appendChild(el("p","sub",title||"按头一笔买入市值、按它自己买入金额分档（照着跟、扣一成磨损）"));
+      f.appendChild(tierTable(rows));
+      if(note)f.appendChild(el("p","miss",note));
+    }else if(note){f.appendChild(el("p","miss","分档："+note))}
+    return f;
+  }
+  function statText(x){
+    if(!x)return "取不到";
+    var p=x.利润美元==null?"取不到":((x.利润美元>0?"+":"")+Math.round(x.利润美元)+" 美元");
+    var b=x.买入次数==null?"取不到":(x.买入次数+" 次");
+    var r=x.胜率==null?"取不到":(Math.abs(x.胜率)<=1?Math.round(x.胜率*100):Math.round(x.胜率))+"%";
+    return "利润 "+p+"、买入 "+b+"、胜率 "+r;
+  }
+  function addrList(items,lineOf){
+    var ul=el("ul","lst");items.forEach(function(x){var li=el("li");li.appendChild(el("code",null,typeof x==="string"?x:x.地址));
+      var extra=lineOf?lineOf(x):"";if(extra)li.append(" "+extra);ul.appendChild(li)});return ul;
+  }
+  function histBox(h){
+    var d=el("div","box");d.appendChild(el("p","sub","历史钱包（这个人以前用过的号）"));
+    if(h.开张地址){var p=el("p","how");p.append("开张地址：");p.appendChild(el("code",null,h.开张地址));p.append("（"+(h.开张地址标签||"标签库里没有")+"）");d.appendChild(p)}
+    if(h.兄弟号&&h.兄弟号.length)d.appendChild(addrList(h.兄弟号,function(s){return "｜"+(s.哪天开的||"哪天开的没查")+" 开｜7 天 "+statText(s["7天"])+"｜30 天 "+statText(s["30天"])}));
+    if(h.说明)d.appendChild(el("p","how",h.说明));
+    return d;
   }
 
   function judgeBox(who,j){
@@ -354,17 +417,28 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     var cp=el("button","copy","复制");cp.type="button";
     cp.onclick=function(){navigator.clipboard.writeText(w.地址).then(function(){cp.textContent="已复制";setTimeout(function(){cp.textContent="复制"},1200)}).catch(function(){cp.textContent="复制不了，请手动选"})};
     a.appendChild(cp);
+    if(w.备注名)a.appendChild(el("span","chip","GMGN 备注："+w.备注名));
     if(w.庄)a.appendChild(el("span","chip","庄："+w.庄));
     if(w.组)a.appendChild(el("span","chip","同一伙："+w.组));
     c.appendChild(a);
     if(w.一句话)c.appendChild(el("p","one",w.一句话));
     var dl=el("dl");
-    [["凭什么认","凭什么"],["号里的钱","号里的钱"],["最近一笔","最近一笔"],["稳不稳","稳不稳"],["还能不能追","能不能追"]].forEach(function(p){
+    [["稳不稳","稳不稳"],["还能不能追","能不能追"]].forEach(function(p){
       if(w[p[1]]){dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,w[p[1]]))}
     });
     if(dl.children.length)c.appendChild(dl);
-    if(w.分档&&w.分档.length)c.appendChild(tierTable(w.分档));
-    var j=el("div","judge");j.appendChild(judgeBox("我",w.我));j.appendChild(judgeBox("Codex",w.Codex));c.appendChild(j);
+    if(w.同伙&&w.同伙.length){c.appendChild(el("p","sub","同伙 "+w.同伙.length+" 个（一伙的别的号）"));c.appendChild(addrList(w.同伙))}
+    c.appendChild(tierBlock(w.分档,w.分档说明));
+    if(w.怎么跟)c.appendChild(el("p","how","怎么跟："+w.怎么跟));
+    if(w.查清){
+      var q=el("dl");[["改判成",w.查清.改判成],["当初差什么",(w.查清.当初差什么||[]).join("、")],["现在凭什么",w.查清.现在凭什么],["哪天进的再看名单",w.查清.哪天进来]].forEach(function(p){
+        if(p[1]){q.appendChild(el("dt",null,p[0]));q.appendChild(el("dd",null,p[1]))}});
+      c.appendChild(q);
+    }else{
+      var j=el("div","judge");j.appendChild(judgeBox("我",w.我));j.appendChild(judgeBox("Codex",w.Codex));c.appendChild(j);
+    }
+    c.appendChild(doneLine(w));
+    if(w.历史钱包)c.appendChild(histBox(w.历史钱包)); /* 轻查的结果不可靠，合并出页默认不带；开了开关才会有 */
     if(w.没查&&w.没查.length)c.appendChild(el("p","miss","没查的："+w.没查.join("；")));
     c.appendChild(markRow(w));
     return c;
@@ -378,29 +452,156 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
   }
   function refreshSt(){Object.keys(stEls).forEach(function(a){stEls[a].textContent=stText(a)})}
 
-  function markRow(w){
-    var m=marks[w.地址]||{};var row=el("div","mark");
+  function markRow(w,k,extra,dayOf,hint){
+    k=k||w.地址;
+    var m=marks[k]||{};var row=el("div","mark");
     var y=el("button","y","要"),n=el("button","n","不要");y.type=n.type="button";
-    var ta=el("textarea");ta.id="memo-"+w.地址;ta.placeholder="备注：想说什么写一句（比如：市值太低、只跟 3 万以上）";ta.value=m.备注||"";
+    var ta=el("textarea");ta.id="memo-"+k;ta.placeholder=hint||"备注：想说什么写一句（比如：市值太低、只跟 3 万以上）";ta.value=m.备注||"";
     ta.setAttribute("aria-label","备注");
-    var st=el("div","st",stText(w.地址));stEls[w.地址]=st;
-    function paint(){var v=(marks[w.地址]||{}).勾;y.setAttribute("aria-pressed",String(v==="要"));n.setAttribute("aria-pressed",String(v==="不要"))}
+    var st=el("div","st",stText(k));stEls[k]=st;
+    function paint(){var v=(marks[k]||{}).勾;y.setAttribute("aria-pressed",String(v==="要"));n.setAttribute("aria-pressed",String(v==="不要"))}
     function save(patch){
       var t=nowStr();
-      var next=Object.assign({地址:w.地址,哪天的页:cur,勾:"",备注:""},marks[w.地址]||{},patch,{时:t});
-      marks[w.地址]=next;dirty[w.地址]=t;paint();renderSum();st.textContent=stText(w.地址);
+      var next=Object.assign({地址:w.地址,哪天的页:dayOf||cur,勾:"",备注:""},marks[k]||{},patch,extra||{},{时:t});
+      marks[k]=next;dirty[k]=t;paint();renderSum();doneSum();st.textContent=stText(k);
       saveLocal();kickSync();
     }
-    y.onclick=function(){save({勾:(marks[w.地址]||{}).勾==="要"?"":"要"})};
-    n.onclick=function(){save({勾:(marks[w.地址]||{}).勾==="不要"?"":"不要"})};
+    y.onclick=function(){save({勾:(marks[k]||{}).勾==="要"?"":"要"})};
+    n.onclick=function(){save({勾:(marks[k]||{}).勾==="不要"?"":"不要"})};
     ta.onchange=function(){save({备注:ta.value.trim()})};
     paint();row.appendChild(y);row.appendChild(n);row.appendChild(ta);row.appendChild(st);return row;
+  }
+
+  /* ---------- 第二个主页面：查完的（两份页面这一段一字不差，只有 getData 各写各的） ---------- */
+  var page="今天",doneDays=[],doneCur=null,doneCache={},doneIdx={},doneState="等";
+  var WORD_WAIT="你勾了要，我再去查，结果在‘查完的’那页",WORD_DONE="已查完，去‘查完的’那页看",WORD_OLD="这是你跟过的庄的新号，不另查钱包";
+  /* 老庄新号：数据里写了“来源”就认它；早先出的数据没有这个键，就看有没有“庄”这一栏 */
+  function isOld(w){return w.来源?w.来源==="老庄新号":w.庄!==undefined}
+  function doneKey(a){return "查完:"+a}
+  function doneFromHash(){var h=location.hash.replace("#","");if(h==="c")return "";return /^c-\d{8}$/.test(h)?h.slice(2,6)+"-"+h.slice(6,8)+"-"+h.slice(8,10):null}
+  function showPage(p){
+    page=p;$("page1").hidden=(p!=="今天");$("page2").hidden=(p!=="查完");$("daylab").hidden=(p!=="今天");
+    $("pg1").setAttribute("aria-pressed",String(p==="今天"));$("pg2").setAttribute("aria-pressed",String(p==="查完"));
+    if(p==="查完")renderDone();
+  }
+  function pageFromHash(){
+    var c=doneFromHash();
+    if(c!==null){var ch=false;if(c&&doneDays.indexOf(c)>=0&&c!==doneCur){doneCur=c;$("day2").value=c;ch=true}if(page!=="查完"||ch)showPage("查完")}
+    else if(page!=="今天")showPage("今天");
+  }
+  window.addEventListener("hashchange",pageFromHash);
+  $("pg1").onclick=function(){showPage("今天");if(cur)location.hash="d-"+cur.replace(/-/g,"")};
+  $("pg2").onclick=function(){showPage("查完");location.hash=doneCur?("c-"+doneCur.replace(/-/g,"")):"c"};
+  function goDone(day,addr){
+    doneCur=day;$("day2").value=day;showPage("查完");location.hash="c-"+day.replace(/-/g,"");
+    var t=document.getElementById("c-"+addr);if(t&&t.scrollIntoView)t.scrollIntoView();
+  }
+  function loadDone(){
+    getData("查完_days").then(function(d){return (d&&d.days)||[]},function(){return []}).then(function(ds){
+      doneDays=ds;var sel=$("day2");sel.textContent="";
+      ds.forEach(function(x){var o=el("option",null,x);o.value=x;sel.appendChild(o)});
+      var c=doneFromHash();doneCur=(c&&ds.indexOf(c)>=0)?c:(ds[0]||null);if(doneCur)sel.value=doneCur;
+      sel.onchange=function(){doneCur=sel.value;location.hash="c-"+doneCur.replace(/-/g,"");renderDone()};
+      return Promise.all(ds.slice(0,30).map(function(x){return getData("查完_"+x).then(function(v){doneCache[x]=v},function(){})}));
+    }).then(function(){
+      doneIdx={};doneDays.slice().reverse().forEach(function(x){var v=doneCache[x];((v&&v.钱包)||[]).forEach(function(w){if(w&&w.地址)doneIdx[w.地址]=x})});
+      doneState="好";pageFromHash();render();if(page==="查完")renderDone();
+    });
+  }
+  function copyBtn(text){
+    var cp=el("button","copy","复制");cp.type="button";
+    cp.onclick=function(){navigator.clipboard.writeText(text).then(function(){cp.textContent="已复制";setTimeout(function(){cp.textContent="复制"},1200)}).catch(function(){cp.textContent="复制不了，请手动选"})};
+    return cp;
+  }
+  /* 第一页卡片上“历史钱包、现在在用的钱包”那一句 */
+  function doneLine(w){
+    var p=el("p","how"),dd=doneIdx[w.地址];p.append("历史钱包、现在在用的钱包：");
+    if(dd||w.查完了){p.append(WORD_DONE+" ");if(dd){var b=el("button","copy","去看");b.type="button";b.onclick=function(){goDone(dd,w.地址)};p.appendChild(b)}}
+    else p.append(isOld(w)?WORD_OLD:WORD_WAIT);
+    return p;
+  }
+  /* 名单：每号一行完整地址带那几样数；超过 8 个先出 8 个，点“展开全部” */
+  function longList(items){
+    var box=document.createDocumentFragment(),ul=el("ul","lst"),N=8;
+    items.forEach(function(x,i){
+      var li=el("li");li.appendChild(el("span","n",(i+1)+". "));
+      if(x.地址)li.appendChild(el("code",null,x.地址));
+      var t=(x.几样||[]).map(function(p){return p[0]+" "+p[1]}).join("｜");if(t)li.append((x.地址?"｜":"")+t);
+      if(i>=N)li.hidden=true;ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    if(items.length>N){
+      var open=false,b=el("button","copy more","展开全部 "+items.length+" 个");b.type="button";
+      b.onclick=function(){open=!open;for(var i=N;i<ul.children.length;i++)ul.children[i].hidden=!open;b.textContent=open?("收起，只看前 "+N+" 个"):("展开全部 "+items.length+" 个")};
+      box.appendChild(b);
+    }
+    return box;
+  }
+  function listBox(title,v){
+    var d=el("div","box"),items=(v&&v.名单)||[];
+    d.appendChild(el("p","sub",title+(items.length?("（"+items.length+" 个）"):"")));
+    if(items.length)d.appendChild(longList(items));
+    if(v&&v.说明)d.appendChild(el("p","how",v.说明));
+    if(!items.length&&!(v&&v.说明))d.appendChild(el("p","how","这一栏交上来是空的"));
+    return d;
+  }
+  function doneCard(w,i){
+    var c=el("article","w");c.id="c-"+w.地址;
+    var a=el("div","addr");a.appendChild(el("span","n",i+"."));a.appendChild(el("code",null,w.地址));a.appendChild(copyBtn(w.地址));c.appendChild(a);
+    if(w.交得不全&&w.交得不全.length)c.appendChild(el("p","bad","这份交得不全：缺 "+w.交得不全.join("、")));
+    (w.提醒||[]).forEach(function(t){c.appendChild(el("p","bad",t))});
+    var g=w.勾选;
+    c.appendChild(el("p","miss",g?("你在 "+(g.哪天的页||"哪天没记")+" 那页勾的“"+(g.勾||"没勾")+"”；你当时的备注："+(g.备注||"没写")):"你当时的备注：勾选记录里没找到这个号"));
+    if(w.一句话结论)c.appendChild(el("p","one",w.一句话结论));
+    function rows(pairs){var dl=el("dl");pairs.forEach(function(p){if(w[p[1]]){dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,w[p[1]]))}});return dl}
+    var d1=rows([["历史钱包结论","历史钱包结论"]]);if(d1.children.length)c.appendChild(d1);
+    c.appendChild(listBox("历史钱包（这个人以前用过的号）",w.历史钱包));
+    c.appendChild(listBox("现在在用的钱包",w.现在在用的钱包));
+    var d2=rows([["能不能追","能不能追"],["怎么盯","怎么盯"],["盯着要多少点","多少点"],["这次查用了多少点","用点"],["拿不准的地方","拿不准的地方"]]);if(d2.children.length)c.appendChild(d2);
+    var pre=null;
+    if(w.全文){
+      var fb=el("button","copy more","看全文");fb.type="button";pre=el("pre","full",w.全文);pre.hidden=true;
+      fb.onclick=function(){pre.hidden=!pre.hidden;fb.textContent=pre.hidden?"看全文":"收起全文"};
+      var fw=el("div","box");fw.appendChild(fb);if(w.全文说明)fw.appendChild(el("p","miss",w.全文说明));c.appendChild(fw);
+    }else c.appendChild(el("p","miss",w.全文说明||"没有全文"));
+    c.appendChild(markRow(w,doneKey(w.地址),{哪页:"查完"},doneCur,"备注：看完查的结果想说什么写一句"));
+    if(pre)c.appendChild(pre);
+    return c;
+  }
+  function doneSum(){
+    var S=$("sum2");S.textContent="";$("day2lab").hidden=!doneDays.length;
+    if(doneState==="等"){S.appendChild(el("span",null,"正在读查完的……"));return null}
+    if(!doneDays.length||!doneCur){S.appendChild(el("span",null,"还没有查完的钱包；你在第一页勾了要的，查完会出现在这里"));return null}
+    var d=doneCache[doneCur];
+    if(!d){S.appendChild(el("span","warn",doneCur+" 这一天查完的数据没读到。刷新一下再试；还不行就告诉总窗口。"));return null}
+    var ws=d.钱包||[],wait=d.在查||[];
+    var n=ws.filter(function(w){var m=marks[doneKey(w.地址)];return m&&m.勾}).length;
+    var l1=el("span");l1.append(doneCur+" 查完 ",el("b",null,ws.length)," 个，你已经勾了 ",el("b",null,n)," 个；在查还没出的 ",el("b",null,wait.length)," 个。");S.appendChild(l1);
+    (d.顶栏||[]).forEach(function(t){S.appendChild(el("span",/注意|不全|读不了/.test(t)?"warn":null,t))});
+    S.appendChild(el("span","note","生成时间 "+(d.生成||"")+"。这一页的要／不要和第一页的分开记。"));
+    return d;
+  }
+  function renderDone(){
+    var act=document.activeElement;if(act&&act.tagName==="TEXTAREA"&&$("page2").contains(act))return; /* 正在写备注时不重画 */
+    var L=$("list2");L.textContent="";
+    Object.keys(stEls).forEach(function(k){if(k.indexOf("查完:")===0)delete stEls[k]});
+    var d=doneSum();if(!d)return;
+    var ws=d.钱包||[],wait=d.在查||[];
+    if(!ws.length)L.appendChild(el("p","note","这一天还没有查完的钱包。"));
+    ws.forEach(function(w,i){L.appendChild(doneCard(w,i+1))});
+    if(wait.length){
+      var h=el("h2",null,"在查，还没出");h.appendChild(el("small",null,wait.length+" 个"));L.appendChild(h);
+      var ul=el("ul","lst");
+      wait.forEach(function(x){var li=el("li");li.appendChild(el("code",null,x.地址));
+        li.append(" 在查，还没出"+(x.哪天勾的?("｜"+x.哪天勾的+" 那页勾的要"):"")+(x.备注?("｜你的备注："+x.备注):""));ul.appendChild(li)});
+      L.appendChild(ul);
+    }
   }
 
   function render(){
     if(!data)return;
     var act=document.activeElement;if(act&&act.tagName==="TEXTAREA")return; /* 正在写备注时不重画 */
-    stEls={};renderSum();renderTabs();
+    Object.keys(stEls).forEach(function(k){if(k.indexOf("查完:")!==0)delete stEls[k]});renderSum();renderTabs();
     var L=$("list");L.textContent="";var i=0;
     (data.块||[]).forEach(function(b){
       var ws=(b.钱包||[]).filter(pass);
@@ -409,7 +610,9 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       if(!ws.length){L.appendChild(el("p","note",(b.钱包||[]).length?"这一块在当前筛选下没有。":"今天这一块没有。"));return}
       var lastG=null;
       ws.forEach(function(w){
-        if(w.组&&w.组!==lastG){L.appendChild(el("p","grp","下面几个买的币像一伙："+w.组))}
+        if(w.组&&w.组!==lastG){L.appendChild(el("p","grp","下面几个像一伙："+w.组));
+          var g=(data.伙||{})[w.组];
+          if(g){var gb=el("div","gbox");gb.appendChild(tierBlock(g.分档,g.分档说明,"整伙合起来的分档（"+g.号数+" 个号）"));L.appendChild(gb)}}
         lastG=w.组||null;i++;L.appendChild(card(w,i));
       });
     });
@@ -417,6 +620,10 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       var d=el("details"),s=el("summary",null,"没交给你的 "+data.没交.length+" 个（留底，可翻）");d.appendChild(s);
       var ul=el("ul");data.没交.forEach(function(x){ul.appendChild(el("li",null,x.地址+"："+(x.原因||"")))});d.appendChild(ul);L.appendChild(d);
     }
+    if(data.到期拿掉&&data.到期拿掉.length){
+      L.appendChild(el("p","note","再看名单里盯满 7 天没判出来、今天拿掉的 "+data.到期拿掉.length+" 个："+data.到期拿掉.map(function(x){return x.地址}).join("、")));
+    }
+    if(page==="查完")renderDone();
   }
 
 
