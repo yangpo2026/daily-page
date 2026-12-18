@@ -614,7 +614,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     var d1=rows([["历史钱包结论","历史钱包结论"]]);if(d1.children.length)c.appendChild(d1);
     c.appendChild(listBox("历史钱包（这个人以前用过的号）",w.历史钱包));
     c.appendChild(listBox("现在在用的钱包",w.现在在用的钱包));
-    var d2=rows([["能不能追","能不能追"],["怎么盯","怎么盯"],["盯着要多少点","多少点"],["这次查用了多少点","用点"],["拿不准的地方","拿不准的地方"]]);if(d2.children.length)c.appendChild(d2);
+    var d2=rows([["能不能追","能不能追"],["怎么盯","怎么盯"],["盯着要多少点","多少点"],["拿不准的地方","拿不准的地方"]]);if(d2.children.length)c.appendChild(d2);
     var pre=null;
     if(w.全文){
       var fb=el("button","copy more","看全文");fb.type="button";pre=el("pre","full",w.全文);pre.hidden=true;
