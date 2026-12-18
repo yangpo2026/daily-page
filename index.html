@@ -108,6 +108,16 @@ dd{min-width:0;overflow-wrap:anywhere}
 .bad{margin:0;font-size:13.5px;color:var(--bad);font-weight:600;overflow-wrap:anywhere}
 button.more{align-self:flex-start}
 pre.full{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px 12px;max-height:80vh;overflow:auto}
+/* 2026-12-18 照搬口径：回测五样数那一块、重点研究标记 */
+.chip.star{background:var(--wait);color:var(--card);font-weight:700}
+.star-note{margin:0;font-size:14px;color:var(--wait);overflow-wrap:anywhere}
+.bt{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px 12px;margin:0}
+.bt div{display:flex;flex-direction:column;min-width:0}
+.bt dt{font-size:12.5px;color:var(--muted)}
+.bt dd{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.bt dd small{font-weight:400;font-size:12px;color:var(--muted)}
+.bt dd.pos{color:var(--good)} .bt dd.neg{color:var(--bad)}
+@media (max-width:520px){.bt{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:no-preference){.mark button{transition:background .12s}}
 .gate{max-width:420px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 20px;display:flex;flex-direction:column;gap:12px}
 .gate h1{font-size:22px}
@@ -350,6 +360,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     else if(syncing){line.className="note";line.textContent="正在同步勾选……"}
     else if(lastOk){line.className="note";line.textContent="勾选已同步 "+lastOk}
     if(line.textContent)s.appendChild(line);
+    s.appendChild(el("span","note",data.回测说明||"这一天的回测是旧口径（固定金额、每个币只跟头一笔买入），和现在的照搬口径不能直接比。"));
     s.appendChild(el("span","note","生成时间 "+(data.生成||"")+"。怎么设跟单你自己定，这里只给数据。"));
   }
 
@@ -368,7 +379,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
 
   function tierTable(rows){
     var wrap=el("div","tw"),tb=el("table"),hr=el("tr");
-    ["档","买了几个币","赚了几个","照着跟扣一成磨损"].forEach(function(h){hr.appendChild(el("th",null,h))});
+    ["档","买了几个币","赚了几个",newBt()?"照搬每笔都跟、扣一成磨损后":"照着跟扣一成磨损（旧口径）"].forEach(function(h){hr.appendChild(el("th",null,h))});
     tb.appendChild(hr);
     rows.forEach(function(r){
       var tr=el("tr",r.标?"best":null),t0=el("td",null,r.档);if(r.标){t0.append(" ");t0.appendChild(el("span","chip",r.标))}
@@ -379,11 +390,30 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     wrap.appendChild(tb);return wrap;
   }
 
+  /* 这一天的数据是不是照搬口径出的（合并出页带了“回测说明”才是）；旧日期的页照旧口径的叫法显示 */
+  function newBt(){return !!(data&&data.回测说明)}
+  function usd(v,sign){var n=Number(v);if(v==null||v===""||!isFinite(n))return "没有";var a=Math.abs(n)>=1?Math.round(n).toLocaleString("en-US"):n.toFixed(2);return (sign&&n>0?"+":"")+a}
+  /* 回测五样数：它自己赚的／照搬净赚／买入金额合计／收益率／磨损扣了多少。只用来横向比效率 */
+  function btBlock(b,title){
+    var f=document.createDocumentFragment();if(!b)return f;
+    f.appendChild(el("p","sub",title||"回测（照搬它的金额、每笔都跟、扣一成磨损；只用来横向比效率，不是能不能赚的标准；单位美元）"));
+    var dl=el("dl","bt");
+    function cell(k,text,cls,extra){var d=el("div");d.appendChild(el("dt",null,k));var dd=el("dd",cls||null,text);if(extra){dd.append(" ");dd.appendChild(el("small",null,extra))}d.appendChild(dd);dl.appendChild(d)}
+    function pn(v){var n=Number(v);return (v==null||!isFinite(n))?null:(n>0?"pos":(n<0?"neg":null))}
+    cell("它自己赚的",usd(b.它自己赚的,true),null,"GMGN 7 天");
+    cell("照搬净赚",usd(b.照搬净赚,true),pn(b.照搬净赚));
+    cell("买入金额合计",usd(b.买入金额合计,false),null,b.买入笔数!=null?(b.买入笔数+" 笔"):null);
+    var r=Number(b.收益率);cell("收益率",(b.收益率==null||!isFinite(r))?"没有":((r>0?"+":"")+r.toFixed(1)+"%"),pn(b.收益率));
+    cell("磨损扣了多少",usd(b.磨损扣了多少,false));
+    f.appendChild(dl);
+    if(b.备注&&b.备注.length)f.appendChild(el("p","miss","回测备注："+b.备注.join("；")));
+    return f;
+  }
   /* 分档块：每个钱包、每一伙都带；没有战绩的照实写一句 */
   function tierBlock(rows,note,title){
     var f=document.createDocumentFragment();
     if(rows&&rows.length){
-      f.appendChild(el("p","sub",title||"按头一笔买入市值、按它自己买入金额分档（照着跟、扣一成磨损）"));
+      f.appendChild(el("p","sub",title||(newBt()?"按头一笔买入市值、按它在这个币上的买入金额合计分档（照搬、每笔都跟、扣一成磨损）":"按头一笔买入市值、按它自己买入金额分档（旧口径回测、扣一成磨损）")));
       f.appendChild(tierTable(rows));
       if(note)f.appendChild(el("p","miss",note));
     }else if(note){f.appendChild(el("p","miss","分档："+note))}
@@ -424,14 +454,17 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     if(w.备注名)a.appendChild(el("span","chip","GMGN 备注："+w.备注名));
     if(w.庄)a.appendChild(el("span","chip","庄："+w.庄));
     if(w.组)a.appendChild(el("span","chip","同一伙："+w.组));
+    if(w.重点研究)a.appendChild(el("span","chip star","重点研究"));
     c.appendChild(a);
     if(w.一句话)c.appendChild(el("p","one",w.一句话));
+    if(w.重点研究)c.appendChild(el("p","star-note","重点研究（"+((w.重点研究.谁标的||[]).join("、")||"判断方")+" 标的）："+(w.重点研究.说明||"钱包本身很赚，但整个照着跟磨损偏大，要分层看只跟哪一部分、换种跟法能不能赚；查钱包时看它历史是不是一直这么赚。")));
     var dl=el("dl");
     [["稳不稳","稳不稳"],["还能不能追","能不能追"]].forEach(function(p){
       if(w[p[1]]){dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,w[p[1]]))}
     });
     if(dl.children.length)c.appendChild(dl);
     if(w.同伙&&w.同伙.length){c.appendChild(el("p","sub","同伙 "+w.同伙.length+" 个（一伙的别的号）"));c.appendChild(addrList(w.同伙))}
+    c.appendChild(btBlock(w.回测));
     c.appendChild(tierBlock(w.分档,w.分档说明));
     if(w.怎么跟)c.appendChild(el("p","how","怎么跟："+w.怎么跟));
     if(w.查清){
@@ -638,7 +671,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       ws.forEach(function(w){
         if(w.组&&w.组!==lastG){L.appendChild(el("p","grp","下面几个像一伙："+w.组));
           var g=(data.伙||{})[w.组];
-          if(g){var gb=el("div","gbox");gb.appendChild(tierBlock(g.分档,g.分档说明,"整伙合起来的分档（"+g.号数+" 个号）"));L.appendChild(gb)}}
+          if(g){var gb=el("div","gbox");gb.appendChild(btBlock(g.回测,"整伙合起来的回测（"+g.号数+" 个号里有回测的直接相加；照搬、每笔都跟、扣一成磨损；单位美元）"));gb.appendChild(tierBlock(g.分档,g.分档说明,"整伙合起来的分档（"+g.号数+" 个号）"));L.appendChild(gb)}}
         lastG=w.组||null;i++;L.appendChild(card(w,i));
       });
     });
