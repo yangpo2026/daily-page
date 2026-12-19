@@ -535,6 +535,11 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     if(w.备注名)mem.appendChild(el("span","ngray","GMGN："+w.备注名));c.appendChild(mem);
     if(w.变化提醒)c.appendChild(el("div","nln","变化提醒："+w.变化提醒));
     var full={};full[w.地址]=w;c.appendChild(btTable3([w.地址],full));
+    if(w.没有回测){   /* 2026-12-19 任务①：找庄候选等没有照搬回测，照实说明＋带老系统查到的在用号/历史号 */
+      c.appendChild(el("div","nln","没有回测："+((w.回测&&w.回测.说明)||"这个号不在开盘版回测名单里，本机没有照搬回测")));
+      if(w.找庄在用号&&w.找庄在用号.length){c.appendChild(el("div","nln","老系统查到的在用号："));c.appendChild(addrList(w.找庄在用号,function(x){return "｜"+(x.描述||"")}))}
+      if(w.找庄以前用过的号&&w.找庄以前用过的号.length){c.appendChild(el("div","nln","老系统查到的以前用过的号："));c.appendChild(addrList(w.找庄以前用过的号,function(x){return "｜"+(x.描述||"")}))}
+    }
     c.appendChild(标注面板(w.我&&w.我.判,w.一句话,w.Codex&&w.Codex.判,w.Codex&&w.Codex.理由));
     c.appendChild(markRow(w));
     return c;
