@@ -119,6 +119,20 @@ pre.full{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.55;whit
 .bt dd.pos{color:var(--good)} .bt dd.neg{color:var(--bad)}
 @media (max-width:520px){.bt{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:no-preference){.mark button{transition:background .12s}}
+/* 2026-12-19 新格式：第一页“今天的钱包”一个钱包或一组一个框（照用户认可的样张） */
+#list{display:flex;flex-direction:column;gap:18px}
+.nbox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.nhd{font-weight:700;font-size:16px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.nad{font-family:var(--mono);font-size:13px;word-break:break-all}
+.nmem{padding:6px 0;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
+.nln{font-size:14px;overflow-wrap:anywhere}
+.ngray{color:var(--muted);font-size:13px}
+table.nbt{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums;min-width:280px}
+table.nbt th,table.nbt td{border:1px solid var(--line);padding:4px 7px;text-align:right}
+table.nbt td:first-child,table.nbt th:first-child{text-align:center;width:40px}
+table.nbt th{color:var(--muted);font-weight:500}
+.npan{background:rgba(29,122,70,.12);border-radius:6px;padding:7px 9px;font-size:14px;overflow-wrap:anywhere}
+.npan.dif{background:rgba(168,106,0,.16)}
 .gate{max-width:420px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 20px;display:flex;flex-direction:column;gap:12px}
 .gate h1{font-size:22px}
 .gate input[type=password]{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%}
@@ -349,9 +363,9 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
 
 
   function renderSum(){
-    var s=$("sum");s.textContent="";var ws=allWallets();
-    var done=ws.filter(function(w){return marks[w.地址]&&marks[w.地址].勾}).length;
-    var l1=el("span");l1.append("今天交给你 ",el("b",null,ws.length)," 个，你已经勾了 ",el("b",null,done)," 个。");
+    var s=$("sum");s.textContent="";
+    var cb=countBoxes();
+    var l1=el("span");l1.append("今天交给你 ",el("b",null,cb.总)," 个框（一个钱包或一组），你已经定了 ",el("b",null,cb.已勾)," 个。");
     s.appendChild(l1);
     (data.顶栏||[]).forEach(function(t){s.appendChild(el("span",/没查|注意|停了|换号/.test(t)?"warn":null,t))});
     var line=el("span",null,"");line.id="syncline";
@@ -445,41 +459,108 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     if(j.理由)d.appendChild(el("div",null,j.理由));return d;
   }
 
-  function card(w,i){
-    var mine=(w.我&&w.我.判)||"";var c=el("article","w v-"+(VERD[mine]||"wait"));c.id="w-"+w.地址;
-    var a=el("div","addr");a.appendChild(el("span","n",i+"."));a.appendChild(el("code",null,w.地址));
-    var cp=el("button","copy","复制");cp.type="button";
-    cp.onclick=function(){navigator.clipboard.writeText(w.地址).then(function(){cp.textContent="已复制";setTimeout(function(){cp.textContent="复制"},1200)}).catch(function(){cp.textContent="复制不了，请手动选"})};
-    a.appendChild(cp);
-    if(w.备注名)a.appendChild(el("span","chip","GMGN 备注："+w.备注名));
-    if(w.庄)a.appendChild(el("span","chip","庄："+w.庄));
-    if(w.组)a.appendChild(el("span","chip","同一伙："+w.组));
-    if(w.重点研究)a.appendChild(el("span","chip star","重点研究"));
-    c.appendChild(a);
-    if(w.变化提醒)c.appendChild(el("p","star-note","变化提醒："+w.变化提醒));
-    if(w.一句话)c.appendChild(el("p","one",w.一句话));
-    if(w.重点研究)c.appendChild(el("p","star-note","重点研究（"+((w.重点研究.谁标的||[]).join("、")||"判断方")+" 标的）："+(w.重点研究.说明||"钱包本身很赚，但整个照着跟磨损偏大，要分层看只跟哪一部分、换种跟法能不能赚；查钱包时看它历史是不是一直这么赚。")));
-    var dl=el("dl");
-    [["稳不稳","稳不稳"],["还能不能追","能不能追"]].forEach(function(p){
-      if(w[p[1]]){dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,w[p[1]]))}
+  /* ====== 2026-12-19 新格式：第一页“今天的钱包”照用户认可的样张，一个钱包或一组一个框 ====== */
+  function todaySet(){var m={};(allWallets()||[]).forEach(function(w){m[w.地址]=1});return m}
+  function fullMap(){var m={};(allWallets()||[]).forEach(function(w){m[w.地址]=w});
+    ((data&&data.你勾过今天不再交)||[]).forEach(function(x){if(!m[x.地址])m[x.地址]={地址:x.地址,_没交:"你勾过“"+(x.勾的||"")+"”，今天没单独交"}});return m}
+  function moneyU(v){var n=Number(v);return (v==null||v===""||!isFinite(n))?"—":((n>0?"+":"")+Math.round(n)+" U")}
+  function rateU(v){var n=Number(v);return (v==null||!isFinite(n))?"—":((n>0?"+":"")+Math.round(n)+"%")}
+  function btTable3(members,full){
+    var wrap=el("div","tw"),tb=el("table","nbt"),hr=el("tr");
+    ["钱包","它自己赚","我跟能赚","收益率"].forEach(function(h){hr.appendChild(el("th",null,h))});tb.appendChild(hr);
+    members.forEach(function(a,i){
+      var w=full[a]||{},b=w.回测||{},tr=el("tr");
+      tr.appendChild(el("td",null,i+1));
+      tr.appendChild(el("td",null,moneyU(b.它自己赚的)));
+      tr.appendChild(el("td",null,moneyU(b.照搬净赚)));
+      tr.appendChild(el("td",null,rateU(b.收益率)));
+      tb.appendChild(tr);
     });
-    if(dl.children.length)c.appendChild(dl);
-    if(w.同伙&&w.同伙.length){c.appendChild(el("p","sub","同伙 "+w.同伙.length+" 个（一伙的别的号）"));c.appendChild(addrList(w.同伙))}
-    c.appendChild(btBlock(w.回测));
-    c.appendChild(tierBlock(w.分档,w.分档说明));
-    if(w.怎么跟)c.appendChild(el("p","how","怎么跟："+w.怎么跟));
-    if(w.查清){
-      var q=el("dl");[["改判成",w.查清.改判成],["当初差什么",(w.查清.当初差什么||[]).join("、")],["现在凭什么",w.查清.现在凭什么],["哪天进的再看名单",w.查清.哪天进来]].forEach(function(p){
-        if(p[1]){q.appendChild(el("dt",null,p[0]));q.appendChild(el("dd",null,p[1]))}});
-      c.appendChild(q);
-    }else{
-      var j=el("div","judge");j.appendChild(judgeBox("我",w.我));j.appendChild(judgeBox("Codex",w.Codex));c.appendChild(j);
+    wrap.appendChild(tb);return wrap;
+  }
+  function 标注面板(我判,我文,C判,C文){
+    我判=我判||"没判";C判=C判||"没判";
+    if(我判===C判){
+      var d=el("div","npan");d.appendChild(el("b",null,"我和 Codex 都标："+我判));if(我文)d.append("　"+我文);return d;
     }
-    c.appendChild(doneLine(w));
-    if(w.历史钱包)c.appendChild(histBox(w.历史钱包)); /* 轻查的结果不可靠，合并出页默认不带；开了开关才会有 */
-    if(w.没查&&w.没查.length)c.appendChild(el("p","miss","没查的："+w.没查.join("；")));
+    var e=el("div","npan dif");e.appendChild(el("b",null,"我标："+我判));if(我文)e.append("　"+我文);
+    e.appendChild(el("br"));e.appendChild(el("b",null,"Codex 标："+C判));if(C文)e.append("　"+C文);return e;
+  }
+  function fkey(a){return a}
+  function boxVerdict(present){
+    if(!present.length)return "";
+    var vs=present.map(function(a){return (marks[fkey(a)]||{}).勾||""});
+    var f=vs[0];return vs.every(function(v){return v===f})?f:"";
+  }
+  function boxPass(present){
+    var v=boxVerdict(present);
+    if(filter==="还没勾")return !v; if(filter==="勾了要")return v==="要"; if(filter==="勾了不要")return v==="不要"; return true;
+  }
+  function blockBoxes(b){
+    var boxes=[],seen={},full=fullMap(),today=todaySet();
+    (b.钱包||[]).forEach(function(w){
+      if(seen[w.地址])return;
+      if(isOld(w)){seen[w.地址]=1;boxes.push({kind:"old",w:w,present:[w.地址]});return}
+      var g=w.组?(data.伙||{})[w.组]:null;
+      if(w.组&&g&&(g.号数||1)>1){
+        var members=(g.成员||[w.地址]).slice();members.forEach(function(a){seen[a]=1});
+        var present=members.filter(function(a){return today[a]});
+        if(!present.length)present=[w.地址];
+        boxes.push({kind:"group",组:w.组,g:g,members:members,present:present,full:full});
+      }else{seen[w.地址]=1;boxes.push({kind:"single",w:w,present:[w.地址]})}
+    });
+    return boxes;
+  }
+  function countBoxes(){
+    var 总=0,已勾=0;
+    ((data&&data.块)||[]).slice(0,3).forEach(function(b){
+      blockBoxes(b).forEach(function(bx){总++;if(boxVerdict(bx.present))已勾++})
+    });
+    return {总:总,已勾:已勾};
+  }
+  function oldBox(w,n,bi){
+    var c=el("article","nbox");c.id="w-"+w.地址;
+    var hd=el("div","nhd");hd.append(n+"　");hd.appendChild(el("span","nad",w.地址));hd.appendChild(copyBtn(w.地址));c.appendChild(hd);
+    c.appendChild(el("div","nln","备注："+(w.备注名||"没有")+"　｜　哪个庄："+(w.庄||"")));
+    c.appendChild(el("div","nln","怎么发现的："+(w.怎么发现的||w.一句话||"来路没写")));
+    if(w.变化提醒)c.appendChild(el("div","nln","变化提醒："+w.变化提醒));
+    if(bi===2)c.appendChild(标注面板(w.我&&w.我.判,w.一句话,w.Codex&&w.Codex.判,w.Codex&&w.Codex.理由));
     c.appendChild(markRow(w));
     return c;
+  }
+  function singleBox(w,n,bi){
+    var c=el("article","nbox");c.id="w-"+w.地址;
+    c.appendChild(el("div","nhd",n+""));
+    var mem=el("div","nmem");mem.appendChild(el("code","nad",w.地址));mem.appendChild(copyBtn(w.地址));
+    if(w.备注名)mem.appendChild(el("span","ngray","GMGN："+w.备注名));c.appendChild(mem);
+    if(w.变化提醒)c.appendChild(el("div","nln","变化提醒："+w.变化提醒));
+    var full={};full[w.地址]=w;c.appendChild(btTable3([w.地址],full));
+    c.appendChild(标注面板(w.我&&w.我.判,w.一句话,w.Codex&&w.Codex.判,w.Codex&&w.Codex.理由));
+    c.appendChild(markRow(w));
+    return c;
+  }
+  function groupBox(bx,n,bi){
+    var g=bx.g,c=el("article","nbox");c.id="w-"+bx.present[0];
+    c.appendChild(el("div","nhd","第 "+(g.序号!=null?g.序号:n)+" 组（"+bx.members.length+" 个钱包）"));
+    bx.members.forEach(function(a,i){
+      var li=el("div","nmem"),w=bx.full[a];
+      li.append((i+1)+"　");li.appendChild(el("code","nad",a));li.appendChild(copyBtn(a));
+      if(w&&w._没交)li.appendChild(el("span","ngray","（"+w._没交+"）"));
+      else if(bx.present.indexOf(a)<0)li.appendChild(el("span","ngray","（今天没单独交）"));
+      else if(w&&w.备注名)li.appendChild(el("span","ngray","GMGN："+w.备注名));
+      c.appendChild(li);
+    });
+    if(g.为什么)c.appendChild(el("div","nln","为什么是一组："+g.为什么));
+    c.appendChild(btTable3(bx.members,bx.full));
+    var 标=g.标注;
+    if(标)c.appendChild(标注面板(标.我&&标.我.判,标.我&&标.我.理由,标.Codex&&标.Codex.判,标.Codex&&标.Codex.理由));
+    c.appendChild(markRowGroup(bx.present));
+    return c;
+  }
+  function renderBox(bx,n,bi){
+    if(bx.kind==="old")return oldBox(bx.w,n,bi);
+    if(bx.kind==="group")return groupBox(bx,n,bi);
+    return singleBox(bx.w,n,bi);
   }
 
 
@@ -490,6 +571,29 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
   }
   function refreshSt(){Object.keys(stEls).forEach(function(a){stEls[a].textContent=stText(a)})}
 
+  /* 整组一对“要／不要”：点一下给组内今天出现的每个成员地址存同一个勾和同一条备注；存法、键名和单号一样 */
+  function markRowGroup(present,dayOf,hint){
+    var row=el("div","mark");
+    var y=el("button","y","要"),n=el("button","n","不要");y.type=n.type="button";
+    var ta=el("textarea");ta.placeholder=hint||"备注：整组一起写一句（比如庄名、只跟哪档）";
+    var first=marks[fkey(present[0])]||{};ta.value=first.备注||"";
+    ta.setAttribute("aria-label","备注");
+    var st=el("div","st","");stEls["grp:"+present.join(",")]=st;
+    function paint(){var v=boxVerdict(present);y.setAttribute("aria-pressed",String(v==="要"));n.setAttribute("aria-pressed",String(v==="不要"))}
+    function save(val,memo){
+      var t=nowStr();
+      present.forEach(function(a){
+        var k=fkey(a),patch={};if(val!=null)patch.勾=val;if(memo!=null)patch.备注=memo;
+        var next=Object.assign({地址:a,哪天的页:dayOf||cur,勾:"",备注:""},marks[k]||{},patch,{时:t});
+        marks[k]=next;dirty[k]=t;
+      });
+      paint();renderSum();st.textContent=stText(fkey(present[0]));saveLocal();kickSync();
+    }
+    y.onclick=function(){save(boxVerdict(present)==="要"?"":"要",null)};
+    n.onclick=function(){save(boxVerdict(present)==="不要"?"":"不要",null)};
+    ta.onchange=function(){save(null,ta.value.trim())};
+    paint();row.appendChild(y);row.appendChild(n);row.appendChild(ta);row.appendChild(st);return row;
+  }
   function markRow(w,k,extra,dayOf,hint){
     k=k||w.地址;
     var m=marks[k]||{};var row=el("div","mark");
@@ -608,14 +712,16 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     var a=el("div","addr");a.appendChild(el("span","n",i+"."));a.appendChild(el("code",null,w.地址));a.appendChild(copyBtn(w.地址));c.appendChild(a);
     if(w.交得不全&&w.交得不全.length)c.appendChild(el("p","bad","这份交得不全：缺 "+w.交得不全.join("、")));
     (w.提醒||[]).forEach(function(t){c.appendChild(el("p","bad",t))});
+    if(w.默认观察)c.appendChild(el("p","sub",w.默认观察));
     var g=w.勾选;
     c.appendChild(el("p","miss",g?("你在 "+(g.哪天的页||"哪天没记")+" 那页勾的“"+(g.勾||"没勾")+"”；你当时的备注："+(g.备注||"没写")):"你当时的备注：勾选记录里没找到这个号"));
     if(w.一句话结论)c.appendChild(el("p","one",w.一句话结论));
     function rows(pairs){var dl=el("dl");pairs.forEach(function(p){if(w[p[1]]){dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,w[p[1]]))}});return dl}
     var d1=rows([["历史钱包结论","历史钱包结论"]]);if(d1.children.length)c.appendChild(d1);
-    c.appendChild(listBox("历史钱包（这个人以前用过的号）",w.历史钱包));
+    c.appendChild(listBox("历史钱包（这个人以前用过的号，各自赚不赚看下面那几样）",w.历史钱包));
     c.appendChild(listBox("现在在用的钱包",w.现在在用的钱包));
-    var d2=rows([["能不能追","能不能追"],["怎么盯","怎么盯"],["盯着要多少点","多少点"],["拿不准的地方","拿不准的地方"]]);if(d2.children.length)c.appendChild(d2);
+    var d2=rows([["能不能追","能不能追"],["怎么盯","怎么盯"],["每天多少点","多少点"],["拿不准的地方","拿不准的地方"]]);if(d2.children.length)c.appendChild(d2);
+    if(w.回测){var tf={};tf[w.地址]={回测:w.回测};c.appendChild(el("p","sub","回测（材料里现成的，它自己赚／我跟能赚／收益率）"));c.appendChild(btTable3([w.地址],tf))}
     var pre=null;
     if(w.全文){
       var fb=el("button","copy more","看全文");fb.type="button";pre=el("pre","full",w.全文);pre.hidden=true;
@@ -634,7 +740,10 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     if(!d){S.appendChild(el("span","warn",doneCur+" 这一天查完的数据没读到。刷新一下再试；还不行就告诉总窗口。"));return null}
     var ws=d.钱包||[],wait=d.在查||[];
     var n=ws.filter(function(w){var m=marks[doneKey(w.地址)];return m&&DONE_V.indexOf(m.勾)>=0}).length;
-    var l1=el("span");l1.append(doneCur+" 查完 ",el("b",null,ws.length)," 个，你已经勾了 ",el("b",null,n)," 个；在查还没出的 ",el("b",null,wait.length)," 个。");S.appendChild(l1);
+    if(d.概览)S.appendChild(el("span",null,d.概览));
+    var l1=el("span");l1.append(doneCur+" 这页给你看 ",el("b",null,ws.length)," 个，你已经勾了 ",el("b",null,n)," 个；在查还没出的 ",el("b",null,wait.length)," 个。");S.appendChild(l1);
+    var hid=(d.没找到清零已拿掉||[]).filter(function(x){return x&&x.地址});
+    if(hid.length){var hz=el("span","gone");hz.append("这几个没找到关联钱包、余额也清零，已按不要、下面不列：");hid.forEach(function(x,i){if(i)hz.append("；");hz.appendChild(el("code",null,x.地址))});S.appendChild(hz)}
     var gone=(d.追踪不到已拿掉||[]).filter(function(x){return x&&x.地址});
     if(gone.length){var g=el("span","gone");g.append("这几个追踪不到、已拿掉：");gone.forEach(function(x,i){if(i)g.append("；");g.appendChild(el("code",null,x.地址));g.append(" "+(x.原因||"原因没写"))});S.appendChild(g)}
     (d.顶栏||[]).forEach(function(t){S.appendChild(el("span",/注意|不全|读不了/.test(t)?"warn":null,t))});
@@ -662,35 +771,15 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     if(!data)return;
     var act=document.activeElement;if(act&&act.tagName==="TEXTAREA")return; /* 正在写备注时不重画 */
     Object.keys(stEls).forEach(function(k){if(k.indexOf("查完:")!==0)delete stEls[k]});renderSum();renderTabs();
-    var L=$("list");L.textContent="";var i=0;
-    (data.块||[]).forEach(function(b){
-      var ws=(b.钱包||[]).filter(pass);
-      var h=el("h2",null,b.名);h.appendChild(el("small",null,(b.钱包||[]).length+" 个"));L.appendChild(h);
+    var L=$("list");L.textContent="";
+    (data.块||[]).forEach(function(b,bi){
+      var boxes=blockBoxes(b);
+      var shown=boxes.filter(function(bx){return boxPass(bx.present)});
+      var h=el("h2",null,b.名);h.appendChild(el("small",null,boxes.length+" 个框"));L.appendChild(h);
       if(b.说明)L.appendChild(el("p","note",b.说明));
-      if(!ws.length){L.appendChild(el("p","note",(b.钱包||[]).length?"这一块在当前筛选下没有。":"今天这一块没有。"));return}
-      var lastG=null;
-      ws.forEach(function(w){
-        if(w.组&&w.组!==lastG){
-          var g=(data.伙||{})[w.组];
-          if(g&&(g.为什么!=null||g.序号!=null)){ /* 2026-12-19 并组：组头写清第几组/几个号/为什么 */
-            var hdr="第 "+(g.序号!=null?g.序号:"?")+" 组 · 共 "+(g.号数!=null?g.号数:"?")+" 个号"+(g.今天几个!=null?("（今天交了 "+g.今天几个+" 个）"):"")+"｜为什么算一组："+(g.为什么||w.组);
-            L.appendChild(el("p","grp",hdr));
-            if(g.回测说明)L.appendChild(el("p","star-note",g.回测说明));
-            var gb=el("div","gbox");
-            if(g.回测){
-              gb.appendChild(btBlock(g.回测,(g.合并==="一样"?"合并回测":"代表号回测")+"（照搬、每笔都跟、扣一成磨损；只用来横向比效率；单位美元）"));
-              gb.appendChild(tierBlock(g.分档,null,(g.合并==="一样"?"合并分档":"代表号分档")+"（按头一笔买入市值、按买入金额分档）"));
-            }else{
-              gb.appendChild(tierBlock(g.分档,g.分档说明));
-            }
-            L.appendChild(gb);
-          }else{ /* 老日期/不并组：照旧“整伙合起来” */
-            L.appendChild(el("p","grp","下面几个像一伙："+w.组));
-            if(g){var gb0=el("div","gbox");gb0.appendChild(btBlock(g.回测,"整伙合起来的回测（"+g.号数+" 个号里有回测的直接相加；照搬、每笔都跟、扣一成磨损；单位美元）"));gb0.appendChild(tierBlock(g.分档,g.分档说明,"整伙合起来的分档（"+g.号数+" 个号）"));L.appendChild(gb0)}
-          }
-        }
-        lastG=w.组||null;i++;L.appendChild(card(w,i));
-      });
+      if(!shown.length){L.appendChild(el("p","note",boxes.length?"这一块在当前筛选下没有。":"今天这一块没有。"));return}
+      var n=0;
+      boxes.forEach(function(bx){n++;if(boxPass(bx.present))L.appendChild(renderBox(bx,n,bi))});
     });
     if(data.没交&&data.没交.length){
       var d=el("details"),s=el("summary",null,"没交给你的 "+data.没交.length+" 个（留底，可翻）");d.appendChild(s);
