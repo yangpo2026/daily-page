@@ -670,9 +670,25 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       if(!ws.length){L.appendChild(el("p","note",(b.钱包||[]).length?"这一块在当前筛选下没有。":"今天这一块没有。"));return}
       var lastG=null;
       ws.forEach(function(w){
-        if(w.组&&w.组!==lastG){L.appendChild(el("p","grp","下面几个像一伙："+w.组));
+        if(w.组&&w.组!==lastG){
           var g=(data.伙||{})[w.组];
-          if(g){var gb=el("div","gbox");gb.appendChild(btBlock(g.回测,"整伙合起来的回测（"+g.号数+" 个号里有回测的直接相加；照搬、每笔都跟、扣一成磨损；单位美元）"));gb.appendChild(tierBlock(g.分档,g.分档说明,"整伙合起来的分档（"+g.号数+" 个号）"));L.appendChild(gb)}}
+          if(g&&(g.为什么!=null||g.序号!=null)){ /* 2026-12-19 并组：组头写清第几组/几个号/为什么 */
+            var hdr="第 "+(g.序号!=null?g.序号:"?")+" 组 · 共 "+(g.号数!=null?g.号数:"?")+" 个号"+(g.今天几个!=null?("（今天交了 "+g.今天几个+" 个）"):"")+"｜为什么算一组："+(g.为什么||w.组);
+            L.appendChild(el("p","grp",hdr));
+            if(g.回测说明)L.appendChild(el("p","star-note",g.回测说明));
+            var gb=el("div","gbox");
+            if(g.回测){
+              gb.appendChild(btBlock(g.回测,(g.合并==="一样"?"合并回测":"代表号回测")+"（照搬、每笔都跟、扣一成磨损；只用来横向比效率；单位美元）"));
+              gb.appendChild(tierBlock(g.分档,null,(g.合并==="一样"?"合并分档":"代表号分档")+"（按头一笔买入市值、按买入金额分档）"));
+            }else{
+              gb.appendChild(tierBlock(g.分档,g.分档说明));
+            }
+            L.appendChild(gb);
+          }else{ /* 老日期/不并组：照旧“整伙合起来” */
+            L.appendChild(el("p","grp","下面几个像一伙："+w.组));
+            if(g){var gb0=el("div","gbox");gb0.appendChild(btBlock(g.回测,"整伙合起来的回测（"+g.号数+" 个号里有回测的直接相加；照搬、每笔都跟、扣一成磨损；单位美元）"));gb0.appendChild(tierBlock(g.分档,g.分档说明,"整伙合起来的分档（"+g.号数+" 个号）"));L.appendChild(gb0)}
+          }
+        }
         lastG=w.组||null;i++;L.appendChild(card(w,i));
       });
     });
