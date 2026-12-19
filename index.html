@@ -456,6 +456,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     if(w.组)a.appendChild(el("span","chip","同一伙："+w.组));
     if(w.重点研究)a.appendChild(el("span","chip star","重点研究"));
     c.appendChild(a);
+    if(w.变化提醒)c.appendChild(el("p","star-note","变化提醒："+w.变化提醒));
     if(w.一句话)c.appendChild(el("p","one",w.一句话));
     if(w.重点研究)c.appendChild(el("p","star-note","重点研究（"+((w.重点研究.谁标的||[]).join("、")||"判断方")+" 标的）："+(w.重点研究.说明||"钱包本身很赚，但整个照着跟磨损偏大，要分层看只跟哪一部分、换种跟法能不能赚；查钱包时看它历史是不是一直这么赚。")));
     var dl=el("dl");
@@ -678,6 +679,10 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     if(data.没交&&data.没交.length){
       var d=el("details"),s=el("summary",null,"没交给你的 "+data.没交.length+" 个（留底，可翻）");d.appendChild(s);
       var ul=el("ul");data.没交.forEach(function(x){ul.appendChild(el("li",null,x.地址+"："+(x.原因||"")))});d.appendChild(ul);L.appendChild(d);
+    }
+    if(data.你勾过今天不再交&&data.你勾过今天不再交.length){
+      var d2=el("details"),s2=el("summary",null,"你勾过的、今天不再重复交 "+data.你勾过今天不再交.length+" 个（留底，可翻）");d2.appendChild(s2);
+      var ul2=el("ul");data.你勾过今天不再交.forEach(function(x){ul2.appendChild(el("li",null,x.地址+"（勾了"+(x.勾的||"？")+"）："+(x.原因||"")))});d2.appendChild(ul2);L.appendChild(d2);
     }
     if(data.到期拿掉&&data.到期拿掉.length){
       L.appendChild(el("p","note","再看名单里盯满 7 天没判出来、今天拿掉的 "+data.到期拿掉.length+" 个："+data.到期拿掉.map(function(x){return x.地址}).join("、")));
