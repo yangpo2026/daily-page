@@ -142,6 +142,21 @@ table.nbt th{color:var(--muted);font-weight:500}
 .gate label.rem{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .right{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
 a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline}
+/* 2026-12-20 用户定：这天开盘多少个代币、近三个月里算多还是算少 */
+.kp{gap:8px}
+.kpl{font-size:15.5px;overflow-wrap:anywhere}
+.kpl b{font-size:18px;font-variant-numeric:tabular-nums}
+.kpg{position:relative;height:84px;display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid var(--line);cursor:crosshair;touch-action:pan-y}
+.kpg .band{position:absolute;left:0;right:0;background:var(--accent);opacity:.2;z-index:1;pointer-events:none}
+.kpg i{position:relative;flex:1 1 0;min-width:0;background:var(--muted);opacity:.5;border-radius:2px 2px 0 0}
+.kpg i.on{background:var(--accent);opacity:1}
+.kpg i.hov{opacity:1}
+.kpx{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.kpx .mid{color:var(--ink);text-align:center}
+.kp details{border:none;padding:0;background:transparent;font-size:13.5px}
+.kp details summary{font-weight:400;color:var(--muted)}
+.kp .days{max-height:260px;overflow:auto;margin-top:6px}
+@media (max-width:520px){.kpg{gap:1px}}
 </style>
 </head>
 <body>
@@ -170,6 +185,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     <button type="button" id="pg2" aria-pressed="false">查完的</button>
   </nav>
   <div class="pg" id="page1">
+  <section class="sum kp" id="kaipan" aria-label="开盘代币数" hidden></section>
   <section class="sum" id="sum"><span>正在读今天这一页……</span></section>
   <div class="tabs" id="tabs"></div>
   <div id="list" style="display:flex;flex-direction:column;gap:14px"></div>
@@ -369,11 +385,12 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     $("chSOL").setAttribute("aria-pressed",String(c==="SOL"));$("chBSC").setAttribute("aria-pressed",String(c==="BSC"));
     days=[];cur=null;data=null;doneDays=[];doneCur=null;doneCache={};doneIdx={};doneState="等";
     try{location.hash=""}catch(e){}
-    $("list").textContent="";$("sum").textContent="正在读"+(c==="BSC"?" BSC ":"")+"这一页……";
+    $("kaipan").hidden=true;$("list").textContent="";$("sum").textContent="正在读"+(c==="BSC"?" BSC ":"")+"这一页……";
     getData("days").then(function(d){start(d)}).catch(function(){$("sum").textContent=(c==="BSC"?"BSC ":"")+"这一页的数据没读到，刷新再试。"});
   }
 
   function loadDay(){
+    renderKaipan();
     $("list").textContent="";var want=cur;
     getEnc("data/"+pre(want)+".bin").then(function(d){if(want!==cur)return;data=d;render()})
       .catch(function(){$("sum").textContent=want+" 这一天的数据没读到。刷新一下再试；还不行就告诉总窗口。"});
@@ -381,6 +398,44 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
 
   function allWallets(){var a=[];(data.块||[]).forEach(function(b){(b.钱包||[]).forEach(function(w){a.push(w)})});return a}
 
+
+  /* ====== 2026-12-20 用户定：页顶写这天开盘多少个代币、近三个月里算多还是算少。页是哪天的，就写它前一天（和这页的数据同一天） ====== */
+  var kpData=null,kpState="没读";
+  function kpDay(d,n){var t=new Date(d+"T00:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)}
+  function kpShort(d){return Number(d.slice(5,7))+"-"+d.slice(8)}
+  function renderKaipan(){
+    var box=$("kaipan");if(chain==="BSC"||!cur){box.hidden=true;return}
+    if(kpState==="没读"){
+      kpState="在读";getData("开盘代币数").then(function(d){kpData=d;kpState="好"},function(){kpState="没有"}).then(renderKaipan);return;
+    }
+    if(kpState==="在读")return;
+    var day=kpDay(cur,-1),p=kpData&&kpData.判&&kpData.判[day];
+    box.textContent="";box.hidden=false;
+    if(!p){box.appendChild(el("span","note",day+" 开盘了多少个代币：这天没有数。"));return}
+    var l=el("span","kpl");l.append(kpShort(day)+" 开盘 ",el("b",null,p.数)," 个代币　｜　");
+    l.appendChild(el("b",null,p.判));
+    if(p.低线!=null)l.append("　｜　"+p.有记录天数+" 天里"+(p.判==="偏少"?"从少往多":"从多往少")+"排第 "+((p.判==="偏少"?p.比它少的天:p.比它多的天)+1));
+    l.append("　｜　近 30 天平均 "+p.近30天平均+" 个");box.appendChild(l);
+    var all=kpData.每天,head=kpDay(day,-(kpData.窗口天数-1)),ks=Object.keys(all).filter(function(k){return k>=head&&k<=day}).sort(),first=ks[0],slots=[];
+    for(var k=first;k<=day;k=kpDay(k,1))slots.push(k);
+    var max=Math.max.apply(null,ks.map(function(k){return all[k]})),g=el("div","kpg"),bars=[];
+    g.setAttribute("role","img");g.setAttribute("aria-label","每天开盘代币数，"+first+" 到 "+day+"，最多 "+max+" 个；每天的数在下面展开看");
+    if(p.低线!=null){var bd=el("div","band");bd.style.bottom=(p.低线/max*100)+"%";bd.style.height=((p.高线-p.低线)/max*100)+"%";g.appendChild(bd)}
+    slots.forEach(function(k){var b=el("i",k===day?"on":null);b.style.height=(all[k]?all[k]/max*100:0)+"%";bars.push(b);g.appendChild(b)});
+    var x=el("div","kpx"),mid=el("span","mid");x.appendChild(el("span",null,kpShort(first)));x.appendChild(mid);x.appendChild(el("span",null,kpShort(day)));
+    function say(k){mid.textContent=kpShort(k)+"："+(all[k]?all[k]+" 个":"没有记录")}
+    function leave(){bars.forEach(function(b){b.classList.remove("hov")});mid.textContent="指着柱子看那天的数"}
+    function at(e){var r=g.getBoundingClientRect(),i=Math.max(0,Math.min(slots.length-1,Math.floor((e.clientX-r.left)/r.width*slots.length)));leave();bars[i].classList.add("hov");say(slots[i])}
+    g.onpointermove=at;g.onpointerdown=at;g.onpointerleave=function(e){if(e.pointerType==="mouse")leave()};leave();
+    box.appendChild(g);box.appendChild(x);
+    if(p.低线!=null)box.appendChild(el("span","note","浅色横条是正常的范围：约 "+Math.round(p.低线)+"～"+Math.round(p.高线)+" 个。比它低算偏少，比它高算偏多，每天重新算。"));
+    var lack=slots.filter(function(k){return !all[k]});
+    box.appendChild(el("span","note","只数 SOL 上 Pump.fun 打满内盘转外盘的币，按北京时间一天算。"+(slots.length<kpData.窗口天数?"记录从 "+kpShort(first)+" 开始，还不满三个月，先按已有的 "+ks.length+" 天比。":"")+(lack.length?"缺 "+lack.map(kpShort).join("、")+"。":"")));
+    var dt=el("details");dt.appendChild(el("summary",null,"每天的数"));
+    var w=el("div","tw days"),tb=el("table"),hr=el("tr");hr.appendChild(el("th",null,"哪天"));hr.appendChild(el("th",null,"开盘个数"));tb.appendChild(hr);
+    ks.slice().reverse().forEach(function(k){var tr=el("tr",k===day?"best":null);tr.appendChild(el("td",null,k));tr.appendChild(el("td",null,all[k]));tb.appendChild(tr)});
+    w.appendChild(tb);dt.appendChild(w);box.appendChild(dt);
+  }
 
   function renderSum(){
     var s=$("sum");s.textContent="";
