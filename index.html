@@ -715,6 +715,8 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
   function doneCard(w,i){
     var c=el("article","w");c.id="c-"+w.地址;
     var a=el("div","addr");a.appendChild(el("span","n",i+"."));a.appendChild(el("code",null,w.地址));a.appendChild(copyBtn(w.地址));c.appendChild(a);
+    (w.同组||[]).forEach(function(x){var a2=el("div","addr");a2.appendChild(el("span","n","同组"));a2.appendChild(el("code",null,x));a2.appendChild(copyBtn(x));c.appendChild(a2)});
+    if(w.同组&&w.同组.length)c.appendChild(el("p","sub","这 "+(w.同组.length+1)+" 个号是同一个庄，下面的历史钱包、现在在用的钱包是整个庄的；勾一次算整组。"));
     if(w.交得不全&&w.交得不全.length)c.appendChild(el("p","bad","这份交得不全：缺 "+w.交得不全.join("、")));
     (w.提醒||[]).forEach(function(t){c.appendChild(el("p","bad",t))});
     if(w.默认观察)c.appendChild(el("p","sub",w.默认观察));
