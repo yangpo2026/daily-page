@@ -131,6 +131,7 @@ table.nbt{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-nume
 table.nbt th,table.nbt td{border:1px solid var(--line);padding:4px 7px;text-align:right}
 table.nbt td:first-child,table.nbt th:first-child{text-align:center;width:40px}
 table.nbt th{color:var(--muted);font-weight:500}
+table.nbt td.refs:first-child{width:auto;text-align:left;color:var(--muted);font-size:12px;line-height:1.6;white-space:normal;overflow-wrap:anywhere}
 .npan{background:rgba(29,122,70,.12);border-radius:6px;padding:7px 9px;font-size:14px;overflow-wrap:anywhere}
 .npan.dif{background:rgba(168,106,0,.16)}
 .gate{max-width:420px;margin:12vh auto 0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 20px;display:flex;flex-direction:column;gap:12px}
@@ -550,6 +551,12 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       tr.appendChild(el("td",null,moneyU(b.照搬净赚)));
       tr.appendChild(el("td",null,rateU(b.收益率)));
       tb.appendChild(tr);
+      if(Array.isArray(w.参考三样)&&w.参考三样.length){
+        var row=el("tr"),cell=el("td","refs");
+        cell.colSpan=4;
+        w.参考三样.forEach(function(line){cell.appendChild(el("div",null,line))});
+        row.appendChild(cell);tb.appendChild(row);
+      }
     });
     wrap.appendChild(tb);return wrap;
   }
