@@ -469,7 +469,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
 
   function tierTable(rows){
     var wrap=el("div","tw"),tb=el("table"),hr=el("tr");
-    ["档","买了几个币","赚了几个",newBt()?"照搬每笔都跟、扣一成磨损后":"照着跟扣一成磨损（旧口径）"].forEach(function(h){hr.appendChild(el("th",null,h))});
+    ["档","买了几个币","赚了几个",chain==="BSC"?"每笔固定跟 20U、扣掉磨损和税后":newBt()?"照搬每笔都跟、扣一成磨损后":"照着跟扣一成磨损（旧口径）"].forEach(function(h){hr.appendChild(el("th",null,h))});
     tb.appendChild(hr);
     rows.forEach(function(r){
       var tr=el("tr",r.标?"best":null),t0=el("td",null,r.档);if(r.标){t0.append(" ");t0.appendChild(el("span","chip",r.标))}
@@ -484,9 +484,11 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
   function newBt(){return !!(data&&data.回测说明)}
   function usd(v,sign){var n=Number(v);if(v==null||v===""||!isFinite(n))return "没有";var a=Math.abs(n)>=1?Math.round(n).toLocaleString("en-US"):n.toFixed(2);return (sign&&n>0?"+":"")+a}
   /* 回测五样数：它自己赚的／照搬净赚／买入金额合计／收益率／磨损扣了多少。只用来横向比效率 */
+  /* 2026-12-26 BSC 和 SOL 回测口径不一样（SOL 照搬它的金额、扣一成；BSC 每笔固定跟 20U、扣 4% 加税），说明按链分开写 */
+  var BSC回测题="回测（每笔固定跟 20U、每笔都跟；磨损一来一回 4%，另加每个币自己的买卖税；它自己赚的是用它自己的本钱，和“我跟能赚”不能相减；单位美元）";
   function btBlock(b,title){
     var f=document.createDocumentFragment();if(!b)return f;
-    f.appendChild(el("p","sub",title||"回测（照搬它的金额、每笔都跟、扣一成磨损；只用来横向比效率，不是能不能赚的标准；单位美元）"));
+    f.appendChild(el("p","sub",title||(chain==="BSC"?BSC回测题:"回测（照搬它的金额、每笔都跟、扣一成磨损；只用来横向比效率，不是能不能赚的标准；单位美元）")));
     var dl=el("dl","bt");
     function cell(k,text,cls,extra){var d=el("div");d.appendChild(el("dt",null,k));var dd=el("dd",cls||null,text);if(extra){dd.append(" ");dd.appendChild(el("small",null,extra))}d.appendChild(dd);dl.appendChild(d)}
     function pn(v){var n=Number(v);return (v==null||!isFinite(n))?null:(n>0?"pos":(n<0?"neg":null))}
@@ -503,7 +505,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
   function tierBlock(rows,note,title){
     var f=document.createDocumentFragment();
     if(rows&&rows.length){
-      f.appendChild(el("p","sub",title||(newBt()?"按头一笔买入市值、按它在这个币上的买入金额合计分档（照搬、每笔都跟、扣一成磨损）":"按头一笔买入市值、按它自己买入金额分档（旧口径回测、扣一成磨损）")));
+      f.appendChild(el("p","sub",title||(chain==="BSC"?"按它在这个币上的均价市值、按它 7 天里在这个币上的买入金额合计分档（盈亏按每笔固定跟 20U、扣掉磨损和税算）":newBt()?"按头一笔买入市值、按它在这个币上的买入金额合计分档（照搬、每笔都跟、扣一成磨损）":"按头一笔买入市值、按它自己买入金额分档（旧口径回测、扣一成磨损）")));
       f.appendChild(tierTable(rows));
       if(note)f.appendChild(el("p","miss",note));
     }else if(note){f.appendChild(el("p","miss","分档："+note))}
@@ -541,6 +543,14 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     ((data&&data.你勾过今天不再交)||[]).forEach(function(x){if(!m[x.地址])m[x.地址]={地址:x.地址,_没交:"你勾过“"+(x.勾的||"")+"”，今天没单独交"}});return m}
   function moneyU(v){var n=Number(v);return (v==null||v===""||!isFinite(n))?"—":((n>0?"+":"")+Math.round(n)+" U")}
   function rateU(v){var n=Number(v);return (v==null||!isFinite(n))?"—":((n>0?"+":"")+Math.round(n)+"%")}
+  /* BSC 三栏小表下面那行：两个数本钱不同，不能相减 */
+  function BSC本钱话(b){
+    var 笔=Number(b.买入笔数),本=Number(b.买入金额合计),磨=Number(b.磨损扣了多少);
+    var 有=b.买入笔数!=null&&b.买入金额合计!=null&&isFinite(笔)&&isFinite(本)&&本>0;
+    var s="“我跟能赚”按每笔固定跟 20U 算"+(有?("，"+笔+" 笔一共投 "+Math.round(本)+" U"):"")+"；";
+    s+=(b.磨损扣了多少!=null&&isFinite(磨))?("磨损和税已经扣了约 "+Math.round(磨)+" U。"):"磨损（一来一回 4%）和每个币的买卖税已经扣掉。";
+    return s+"“它自己赚”用的是它自己的本钱，两个数不能相减，差出来的不是磨损。";
+  }
   function btTable3(members,full){
     var wrap=el("div","tw"),tb=el("table","nbt"),hr=el("tr");
     ["钱包","它自己赚","我跟能赚","收益率"].forEach(function(h){hr.appendChild(el("th",null,h))});tb.appendChild(hr);
@@ -551,6 +561,12 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       tr.appendChild(el("td",null,moneyU(b.照搬净赚)));
       tr.appendChild(el("td",null,rateU(b.收益率)));
       tb.appendChild(tr);
+      if(chain==="BSC"&&w.回测){
+        var kr=el("tr"),kc=el("td","refs");kc.colSpan=4;var 备=Array.isArray(b.备注)?b.备注:[];
+        if(!备.some(function(x){return /每笔固定跟/.test(x)}))kc.appendChild(el("div",null,BSC本钱话(b)));
+        备.forEach(function(x){kc.appendChild(el("div",null,x))});
+        kr.appendChild(kc);tb.appendChild(kr);
+      }
       if(Array.isArray(w.参考三样)&&w.参考三样.length){
         var row=el("tr"),cell=el("td","refs");
         cell.colSpan=4;
