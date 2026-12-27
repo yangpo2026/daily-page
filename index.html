@@ -47,6 +47,8 @@ select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var
 h2{font-family:var(--display);font-size:19px;margin:14px 0 0;padding-bottom:6px;border-bottom:2px solid var(--ink);text-wrap:balance}
 h2 small{font-family:var(--body);font-weight:400;font-size:13px;color:var(--muted);margin-left:8px}
 .note{color:var(--muted);font-size:13.5px;margin:0}
+.stale{margin:0;padding:10px 14px;border:2px solid var(--wait);border-radius:10px;color:var(--wait);font-weight:600}
+.stale button{margin-left:8px}
 .grp{font-size:13.5px;color:var(--accent);font-weight:600;margin:6px 0 -8px}
 .w{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .w.v-yes{border-left-color:var(--good)} .w.v-no{border-left-color:var(--bad)} .w.v-wait{border-left-color:var(--wait)}
@@ -185,6 +187,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     <button type="button" id="pg1" aria-pressed="true">今天的钱包</button>
     <button type="button" id="pg2" aria-pressed="false">查完的</button>
   </nav>
+  <p class="stale" id="stale" role="status" hidden></p>
   <div class="pg" id="page1">
   <section class="sum kp" id="kaipan" aria-label="开盘代币数" hidden></section>
   <section class="sum" id="sum"><span>正在读今天这一页……</span></section>
@@ -386,12 +389,49 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     $("chSOL").setAttribute("aria-pressed",String(c==="SOL"));$("chBSC").setAttribute("aria-pressed",String(c==="BSC"));
     days=[];cur=null;data=null;doneDays=[];doneCur=null;doneCache={};doneIdx={};doneState="等";
     try{location.hash=""}catch(e){}
-    $("kaipan").hidden=true;$("list").textContent="";$("sum").textContent="正在读"+(c==="BSC"?" BSC ":"")+"这一页……";
+    $("stale").hidden=true;$("kaipan").hidden=true;$("list").textContent="";$("sum").textContent="正在读"+(c==="BSC"?" BSC ":"")+"这一页……";
     getData("days").then(function(d){start(d)}).catch(function(){$("sum").textContent=(c==="BSC"?"BSC ":"")+"这一页的数据没读到，刷新再试。"});
   }
 
+  /* 2026-12-27：看的不是最新那天，页顶挂一条；切回网页时查一次有没有新的一天，不自动跳（可能正在写备注） */
+  function bjToday(){return new Date(Date.now()+8*3600*1000).toISOString().slice(0,10)}
+  function md(d){return String(d).slice(5)}
+  function fillDays(id,list,now){var sel=$(id);sel.textContent="";list.forEach(function(x){var o=el("option",null,x);o.value=x;sel.appendChild(o)});if(now)sel.value=now}
+  function goNewest(){
+    if(page==="查完"){doneCur=doneDays[0];$("day2").value=doneCur;location.hash="c-"+doneCur.replace(/-/g,"");renderDone();renderStale()}
+    else{cur=days[0];$("day").value=cur;location.hash="d-"+cur.replace(/-/g,"");loadDay()}
+  }
+  function renderStale(){
+    var s=$("stale"),t=bjToday(),two=page==="查完",now=two?doneCur:cur,top=two?doneDays[0]:days[0],c=chain==="BSC"?"BSC ":"";
+    $("pg1").textContent=(!cur||cur===t)?"今天的钱包":(md(cur)+" 的钱包");
+    s.textContent="";s.hidden=true;if(!now||!top)return;
+    if(now!==top){
+      s.append("你现在看的是 "+c+md(now)+(two?" 查完的旧页":" 的旧页")+"，最新是 "+md(top)+"。");
+      var b=el("button","copy","点这里看最新");b.type="button";b.onclick=goNewest;s.appendChild(b);s.hidden=false;
+    }else if(top<t){
+      s.append(two?("今天（"+md(t)+"）"+c+"还没有新查完的，下面是 "+md(top)+" 的。"):("今天（"+md(t)+"）"+c+"的页还没出，下面是 "+md(top)+" 的。"));s.hidden=false;
+    }
+  }
+  function checkNew(){
+    if(!KEY||!days.length)return;var c=chain;
+    getData("days").then(function(d){
+      var n=(d&&d.days)||[];if(c!==chain||!n.length||!cur)return;
+      if(n[0]!==days[0]){days=n;fillDays("day",days,cur)}renderStale();
+    }).catch(function(){});
+    getData("查完_days").then(function(d){
+      var n=(d&&d.days)||[];if(c!==chain||doneState!=="好"||!n.length||n[0]===doneDays[0])return;
+      return Promise.all(n.filter(function(x){return !doneCache[x]}).slice(0,30).map(function(x){return getData("查完_"+x).then(function(v){if(c===chain)doneCache[x]=v},function(){})})).then(function(){
+        if(c!==chain)return;doneDays=n;if(!doneCur)doneCur=n[0];fillDays("day2",doneDays,doneCur);
+        doneDays.slice().reverse().forEach(function(x){var v=doneCache[x];((v&&v.钱包)||[]).forEach(function(w){if(w&&w.地址)doneIdx[w.地址]=x})});renderStale();
+      });
+    }).catch(function(){});
+  }
+  document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")checkNew()});
+  window.addEventListener("pageshow",function(e){if(e.persisted)checkNew()});
+  setInterval(function(){if(document.visibilityState==="visible")checkNew()},600000);
+
   function loadDay(){
-    renderKaipan();
+    renderKaipan();renderStale();
     $("list").textContent="";var want=cur;
     getEnc("data/"+pre(want)+".bin").then(function(d){if(want!==cur)return;data=d;render()})
       .catch(function(){$("sum").textContent=want+" 这一天的数据没读到。刷新一下再试；还不行就告诉总窗口。"});
@@ -441,7 +481,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
   function renderSum(){
     var s=$("sum");s.textContent="";
     var cb=countBoxes();
-    var l1=el("span");l1.append("今天交给你 ",el("b",null,cb.总)," 个框（一个钱包或一组），你已经定了 ",el("b",null,cb.已勾)," 个。");
+    var l1=el("span");l1.append((cur===bjToday()?"今天":md(cur)+" 那天")+"交给你 ",el("b",null,cb.总)," 个框（一个钱包或一组），你已经定了 ",el("b",null,cb.已勾)," 个。");
     s.appendChild(l1);
     (data.顶栏||[]).forEach(function(t){s.appendChild(el("span",/没查|注意|停了|换号/.test(t)?"warn":null,t))});
     var line=el("span",null,"");line.id="syncline";
@@ -748,6 +788,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     page=p;$("page1").hidden=(p!=="今天");$("page2").hidden=(p!=="查完");$("daylab").hidden=(p!=="今天");
     $("pg1").setAttribute("aria-pressed",String(p==="今天"));$("pg2").setAttribute("aria-pressed",String(p==="查完"));
     if(p==="查完")renderDone();
+    renderStale();
   }
   function pageFromHash(){
     var c=doneFromHash();
@@ -766,11 +807,11 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       doneDays=ds;var sel=$("day2");sel.textContent="";
       ds.forEach(function(x){var o=el("option",null,x);o.value=x;sel.appendChild(o)});
       var c=doneFromHash();doneCur=(c&&ds.indexOf(c)>=0)?c:(ds[0]||null);if(doneCur)sel.value=doneCur;
-      sel.onchange=function(){doneCur=sel.value;location.hash="c-"+doneCur.replace(/-/g,"");renderDone()};
+      sel.onchange=function(){doneCur=sel.value;location.hash="c-"+doneCur.replace(/-/g,"");renderDone();renderStale()};
       return Promise.all(ds.slice(0,30).map(function(x){return getData("查完_"+x).then(function(v){doneCache[x]=v},function(){})}));
     }).then(function(){
       doneIdx={};doneDays.slice().reverse().forEach(function(x){var v=doneCache[x];((v&&v.钱包)||[]).forEach(function(w){if(w&&w.地址)doneIdx[w.地址]=x})});
-      doneState="好";pageFromHash();render();if(page==="查完")renderDone();
+      doneState="好";pageFromHash();render();if(page==="查完")renderDone();renderStale();
     });
   }
   function copyBtn(text){
