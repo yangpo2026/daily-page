@@ -49,6 +49,15 @@ h2 small{font-family:var(--body);font-weight:400;font-size:13px;color:var(--mute
 .note{color:var(--muted);font-size:13.5px;margin:0}
 .stale{margin:0;padding:10px 14px;border:2px solid var(--wait);border-radius:10px;color:var(--wait);font-weight:600}
 .stale button{margin-left:8px}
+.oldonly>summary,.oldsub>summary{cursor:pointer;font-weight:600}
+.oldbox{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.oldbox .orow{display:flex;flex-direction:column;gap:6px;padding:10px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.oldbox .orow code{overflow-wrap:anywhere}
+.oldonly .oday{font-weight:600;margin:10px 0 0}
+.oldbox .mark textarea{min-height:0;height:2.5em}
+.oldbox .mark textarea:focus,.oldbox .mark textarea:not(:placeholder-shown){height:5.5em}
+.oldbox .mark .st:empty{display:none}
+.oldsub{margin-top:14px;padding:10px 12px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:10px}
 .grp{font-size:13.5px;color:var(--accent);font-weight:600;margin:6px 0 -8px}
 .w{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .w.v-yes{border-left-color:var(--good)} .w.v-no{border-left-color:var(--bad)} .w.v-wait{border-left-color:var(--wait)}
@@ -913,6 +922,37 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     }
   }
 
+  /* 2026-12-27：“只有老日报有的”那一块，默认收着；勾选和上面的卡存成同一种（一个地址一条） */
+  var oldOpen={};
+  function renderOld(L){
+    var xs=data.只有老日报有的||[];if(!xs.length)return;
+    function left(ys){return ys.filter(function(x){return !((marks[ck()+x.地址]||{}).勾)}).length}
+    /* 一格：标题带还没标的个数，点开才画里面的行 */
+    function fold(cls,ys,name,key,body){
+      var d=el("details",cls),s=el("summary"),done=false;
+      function ttl(){s.textContent=name+"，还没标的 "+left(ys)+" 个"}
+      function fill(){if(!done){done=true;body(d)}}
+      ttl();d.appendChild(s);d.addEventListener("click",function(){setTimeout(ttl,0)});
+      d.addEventListener("toggle",function(ev){if(ev.target!==d)return;oldOpen[key]=d.open;if(d.open)fill()});
+      if(oldOpen[key]){d.open=true;fill()}return d;
+    }
+    function rows(ys){return function(d){
+      var ul=el("ul","lst oldbox");
+      ys.forEach(function(x,i){
+        var li=el("li","orow"),t=el("div");t.append((i+1)+". ");t.appendChild(el("code",null,x.地址));t.appendChild(copyBtn(x.地址));li.appendChild(t);
+        li.appendChild(el("p","note",[md(x.末日)+" 列的",x.类,x.庄,x.七天==null?("7 天利润"+(x.利润说明||"还没算")):("7 天 "+(x.七天>0?"+":"")+x.七天+" U"+(x.利润说明?"（"+x.利润说明+"）":"")),x.提一句].filter(Boolean).join("｜")));
+        li.appendChild(el("p","note","没交的原因："+x.原因));
+        li.appendChild(markRow(x,ck()+x.地址));ul.appendChild(li);
+      });d.appendChild(ul)}}
+    function seg(k){return xs.filter(function(x){return x.段===k})}
+    L.appendChild(fold("oldonly",xs,"只有老日报有的","外",function(d){
+      d.appendChild(el("p","note","老日报列过、上面没交给你的。标了“要”或“不要”，第二天就不再出现；标“要”的照常去查；没标的一直留着。7 天利润没写明的是平台数，没重算过。"));
+      var a=seg("近"),b=seg("都不要"),c=seg("早");
+      if(a.length){d.appendChild(el("p","oday","近三天列过的 "+a.length+" 个"));rows(a)(d)}
+      if(b.length)d.appendChild(fold("oldsub",b,"两边都判过不要的 "+b.length+" 个（各写了原因）","都不要",rows(b)));
+      if(c.length)d.appendChild(fold("oldsub",c,"更早列过的 "+c.length+" 个","早",rows(c)));
+    }));
+  }
   function render(){
     if(!data)return;
     var act=document.activeElement;if(act&&act.tagName==="TEXTAREA")return; /* 正在写备注时不重画 */
@@ -937,6 +977,7 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       var 同人=data.你勾过今天不再交.filter(function(x){return x.同一个人});
       if(同人.length){var ul2=el("ul");同人.forEach(function(x){ul2.appendChild(el("li",null,x.地址+"："+(x.原因||"")))});L.appendChild(ul2)}
     }
+    renderOld(L);
     if(data.到期拿掉&&data.到期拿掉.length){
       L.appendChild(el("p","note","再看名单里盯满 7 天没判出来、今天拿掉的 "+data.到期拿掉.length+" 个："+data.到期拿掉.map(function(x){return x.地址}).join("、")));
     }
