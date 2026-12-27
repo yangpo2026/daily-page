@@ -891,8 +891,10 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
       var ul=el("ul");data.没交.forEach(function(x){ul.appendChild(el("li",null,x.地址+"："+(x.原因||"")))});d.appendChild(ul);L.appendChild(d);
     }
     if(data.你勾过今天不再交&&data.你勾过今天不再交.length){
-      var d2=el("details"),s2=el("summary",null,"你勾过的、今天不再重复交 "+data.你勾过今天不再交.length+" 个（留底，可翻）");d2.appendChild(s2);
-      var ul2=el("ul");data.你勾过今天不再交.forEach(function(x){ul2.appendChild(el("li",null,x.地址+"（勾了"+(x.勾的||"？")+"）："+(x.原因||"")))});d2.appendChild(ul2);L.appendChild(d2);
+      // 2026-12-27：他标过的只写个数、不列地址；只有“和他标过的某个号是同一个人”的才列一行（SOL、BSC 共用）
+      L.appendChild(el("p","note","你标过的 "+data.你勾过今天不再交.length+" 个，今天不再重复交。"));
+      var 同人=data.你勾过今天不再交.filter(function(x){return x.同一个人});
+      if(同人.length){var ul2=el("ul");同人.forEach(function(x){ul2.appendChild(el("li",null,x.地址+"："+(x.原因||"")))});L.appendChild(ul2)}
     }
     if(data.到期拿掉&&data.到期拿掉.length){
       L.appendChild(el("p","note","再看名单里盯满 7 天没判出来、今天拿掉的 "+data.到期拿掉.length+" 个："+data.到期拿掉.map(function(x){return x.地址}).join("、")));
