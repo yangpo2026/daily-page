@@ -99,6 +99,10 @@ tr.best td{background:var(--accent-soft)}
 .sum .gone code{font-family:var(--mono);font-size:12.5px;word-break:break-all}
 .mark button:disabled,.mark textarea:disabled{opacity:.5;cursor:not-allowed}
 .mark textarea{flex:1 1 240px;min-height:36px;font:inherit;font-size:14px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:vertical}
+.together{font-size:13.5px;font-weight:600;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:3px 9px;align-self:flex-start}
+.daihe{font-size:13.5px;color:var(--ink);background:var(--paper);border:1px dashed var(--line);border-radius:6px;padding:5px 9px}.daihe b{font-weight:600}.daihe div{color:inherit;margin-top:3px;overflow-wrap:anywhere}
+.zhikai summary{cursor:pointer;font-weight:600}
+.zhikai li{font-size:13.5px;overflow-wrap:anywhere;margin:3px 0}
 .mark .st{flex-basis:100%;font-size:12.5px;color:var(--muted);min-height:1em}
 details{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
 summary{cursor:pointer;font-weight:600}
@@ -118,6 +122,11 @@ dd{min-width:0;overflow-wrap:anywhere}
 .lst .n{color:var(--muted);font-variant-numeric:tabular-nums}
 .bad{margin:0;font-size:13.5px;color:var(--bad);font-weight:600;overflow-wrap:anywhere}
 button.more{align-self:flex-start}
+/* 2026-12-27 判断栏：查完页四档的小标题、判断理由那一行 */
+.dang{margin:6px 0 0;font-family:var(--display);font-size:18px}
+.dang small{font-weight:400;font-size:13px;color:var(--muted);margin-left:8px}
+.pline{white-space:pre-line}
+.why{margin:0;font-size:14px;overflow-wrap:anywhere}.why b{font-weight:700}
 pre.full{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px 12px;max-height:80vh;overflow:auto}
 /* 2026-12-18 照搬口径：回测五样数那一块、重点研究标记 */
 .chip.star{background:var(--wait);color:var(--card);font-weight:700}
@@ -138,6 +147,7 @@ pre.full{margin:0;font-family:var(--mono);font-size:12.5px;line-height:1.55;whit
 .nmem{padding:6px 0;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
 .nln{font-size:14px;overflow-wrap:anywhere}
 .ngray{color:var(--muted);font-size:13px}
+.nnew{font-weight:600;color:var(--good)}
 table.nbt{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums;min-width:280px}
 table.nbt th,table.nbt td{border:1px solid var(--line);padding:4px 7px;text-align:right}
 table.nbt td:first-child,table.nbt th:first-child{text-align:center;width:40px}
@@ -647,6 +657,11 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     var boxes=[],seen={},full=fullMap(),today=todaySet();
     (b.钱包||[]).forEach(function(w){
       if(seen[w.地址])return;
+      var pk=w.同人卡&&data.同人?data.同人[w.同人卡]:null;
+      if(isOld(w)&&pk&&(pk.成员||[]).length>1){
+        var ws=(b.钱包||[]).filter(function(x){return x.同人卡===w.同人卡});ws.forEach(function(x){seen[x.地址]=1});
+        boxes.push({kind:"person",p:pk,ws:ws,present:ws.map(function(x){return x.地址})});return;
+      }
       if(isOld(w)){seen[w.地址]=1;boxes.push({kind:"old",w:w,present:[w.地址]});return}
       var g=w.组?(data.伙||{})[w.组]:null;
       if(w.组&&g&&(g.号数||1)>1){
@@ -665,15 +680,67 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     });
     return {总:总,已勾:已勾};
   }
+  /* 2026-12-24 S007：卡片三样（同一时间在用几个号／赚钱曲线稳不稳／是不是老系统筛不出来的），只是展示 */
+  function threeLines(t,c){
+    if(!t)return;
+    if(t.同时在用)c.appendChild(el("div","nln","同时在用：" + t.同时在用));
+    if(t.稳不稳)c.appendChild(el("div","nln","赚钱稳不稳：" + t.稳不稳));
+    if(t.老系统)c.appendChild(el("div","nln"+(/筛不出来/.test(t.老系统)?" nnew":""),"老系统：" + t.老系统));
+  }
+  /* 2026-12-24 S007：“稳准大”同一个庄在同一块的几个新号并成一张卡，卡里列全每个号 */
+  function personBox(bx,n,bi){
+    var p=bx.p,c=el("article","nbox");c.id="w-"+bx.present[0];
+    c.appendChild(el("div","nhd",n+"　"+p.庄+"（稳准大，同一个人今天 "+bx.ws.length+" 个号）"));
+    c.appendChild(el("div","nln",p.说明||""));
+    bx.ws.forEach(function(w,i){
+      var li=el("div","nmem");li.append((i+1)+"　");li.appendChild(el("code","nad",w.地址));li.appendChild(copyBtn(w.地址));
+      if(w.备注名)li.appendChild(el("span","ngray","GMGN："+w.备注名));c.appendChild(li);
+      c.appendChild(el("div","nln","　怎么发现的："+(w.怎么发现的||w.一句话||"来路没写")));
+      var b=w.本号打法;if(b)c.appendChild(el("div","ngray","　这个号自己：每笔 "+solTxt(b.每笔SOL中位,b.每笔SOL范围)+"、买在 "+mcTxt(b.买入市值美元中位,b.买入市值范围)+"、拿 "+secTxt(b.拿多久秒中位)+(b.原因?"（"+b.原因+"）":"")));
+      if(w.变化提醒)c.appendChild(el("div","nln","　变化提醒："+w.变化提醒));
+      if(bi===2)c.appendChild(标注面板(w.我&&w.我.判,w.一句话,w.Codex&&w.Codex.判,w.Codex&&w.Codex.理由));
+    });
+    if(bx.ws[0]&&bx.ws[0].本庄打法)c.appendChild(playTable({本庄打法:bx.ws[0].本庄打法,本号打法:null}));
+    threeLines(bx.ws[0]&&bx.ws[0].三样,c);
+    c.appendChild(el("div","together",(p.一起勾提示||("这张卡里的 "+bx.ws.length+" 个号一起勾"))+"：点“要／不要”，卡里每个号各记一条同样的值"));   /* 2026-12-25：同人卡一张卡一个要／不要，写明是几个号一起勾 */
+    c.appendChild(markRowGroup(bx.present));
+    return c;
+  }
+  /* 2026-12-27 三版：没坐实是这个庄的号，标“凭据待核”并逐条写为什么；退回开关在合并出页那边，页面数据里没这一栏就什么都不画 */
+  function pendBox(w,c){
+    var x=w.凭据待核;if(!x||!x.length)return;
+    var d=el("div","daihe");d.appendChild(el("b",null,"凭据待核（不能当成确定是这个庄的号）。查到的："));
+    x.forEach(function(s,i){d.appendChild(el("div",null,(i+1)+"．"+s))});c.appendChild(d);
+  }
   function oldBox(w,n,bi){
     var c=el("article","nbox");c.id="w-"+w.地址;
     var hd=el("div","nhd");hd.append(n+"　");hd.appendChild(el("span","nad",w.地址));hd.appendChild(copyBtn(w.地址));c.appendChild(hd);
     c.appendChild(el("div","nln","备注："+(w.备注名||"没有")+"　｜　哪个庄："+(w.庄||"")));
     c.appendChild(el("div","nln","怎么发现的："+(w.怎么发现的||w.一句话||"来路没写")));
+    pendBox(w,c);
     if(w.变化提醒)c.appendChild(el("div","nln","变化提醒："+w.变化提醒));
+    if(w.本号打法||w.本庄打法)c.appendChild(playTable(w));
+    threeLines(w.三样,c);
     if(bi===2)c.appendChild(标注面板(w.我&&w.我.判,w.一句话,w.Codex&&w.Codex.判,w.Codex&&w.Codex.理由));
     c.appendChild(markRow(w));
     return c;
+  }
+  /* 2026-12-24 S011：老庄新号卡上，这个号自己的打法和本庄打法并排（本庄只用确认在用过的号的真实买卖算） */
+  function secTxt(s){var n=Number(s);if(s==null||!isFinite(n))return "没算";if(n<90)return Math.round(n)+" 秒";if(n<5400)return Math.round(n/60)+" 分钟";if(n<172800)return (n/3600).toFixed(1)+" 小时";return (n/86400).toFixed(1)+" 天"}
+  function solTxt(v,r){var n=Number(v);if(v==null||!isFinite(n))return "没算";var t=n.toFixed(n<1?3:2)+" SOL";if(r&&r[0]!=null&&r[1]!=null)t+="（多数在 "+Number(r[0]).toFixed(2)+"～"+Number(r[1]).toFixed(2)+"）";return t}
+  function mcTxt(v,r){var n=Number(v);if(v==null||!isFinite(n))return "没算";function f(x){x=Number(x);return x>=1e8?(x/1e8).toFixed(1)+" 亿":x>=1e4?(x/1e4).toFixed(1)+" 万":Math.round(x)+""}var t=f(n)+" 美元";if(r&&r[0]!=null&&r[1]!=null)t+="（多数在 "+f(r[0])+"～"+f(r[1])+"）";return t}
+  function playTable(w){
+    var b=w.本号打法||{},z=w.本庄打法||{},wrap=el("div","tw"),tb=el("table","nbt"),hr=el("tr");
+    ["","这个号自己","本庄打法"].forEach(function(h){hr.appendChild(el("th",null,h))});tb.appendChild(hr);
+    [["每笔买多少",solTxt(b.每笔SOL中位,b.每笔SOL范围),solTxt(z.每笔SOL中位,z.每笔SOL范围)],
+     ["买在什么市值",mcTxt(b.买入市值美元中位,b.买入市值范围),mcTxt(z.买入市值美元中位,z.买入市值范围)],
+     ["拿多久",secTxt(b.拿多久秒中位),secTxt(z.拿多久秒中位)]].forEach(function(r){
+      var tr=el("tr");r.forEach(function(x){tr.appendChild(el("td",null,x))});tb.appendChild(tr)});
+    wrap.appendChild(tb);
+    var n1="这个号："+(b.状态?((b.取了几笔!=null?"最近 "+b.取了几笔+" 笔里买 "+(b.买笔||0)+" 笔、卖 "+(b.卖笔||0)+" 笔":"")+(b.原因?"（"+b.原因+"）":"")):"没取");
+    var n2="本庄："+(z.号数?"按 "+z.号数+" 个确认在用过的号的真实买卖算":(z.一句话||"没算"));
+    wrap.appendChild(el("div","ngray",n1));wrap.appendChild(el("div","ngray",n2));
+    return wrap;
   }
   function singleBox(w,n,bi){
     var c=el("article","nbox");c.id="w-"+w.地址;
@@ -682,11 +749,13 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     if(w.备注名)mem.appendChild(el("span","ngray","GMGN："+w.备注名));c.appendChild(mem);
     if(w.变化提醒)c.appendChild(el("div","nln","变化提醒："+w.变化提醒));
     var full={};full[w.地址]=w;c.appendChild(btTable3([w.地址],full));
+    if(w.市值没取到)c.appendChild(el("div","nln","市值没取到："+w.市值没取到));   /* 2026-12-25 BSC：最赚的币市值没取到时照实写原因，不当 0；没这个字段（SOL 全部）什么都不做 */
     if(w.没有回测){   /* 2026-12-19 任务①：找庄候选等没有照搬回测，照实说明＋带老系统查到的在用号/历史号 */
       c.appendChild(el("div","nln","没有回测："+((w.回测&&w.回测.说明)||"这个号不在开盘版回测名单里，本机没有照搬回测")));
       if(w.找庄在用号&&w.找庄在用号.length){c.appendChild(el("div","nln","老系统查到的在用号："));c.appendChild(addrList(w.找庄在用号,function(x){return "｜"+(x.描述||"")}))}
       if(w.找庄以前用过的号&&w.找庄以前用过的号.length){c.appendChild(el("div","nln","老系统查到的以前用过的号："));c.appendChild(addrList(w.找庄以前用过的号,function(x){return "｜"+(x.描述||"")}))}
     }
+    threeLines(w.三样,c);
     c.appendChild(标注面板(w.我&&w.我.判,w.一句话,w.Codex&&w.Codex.判,w.Codex&&w.Codex.理由));
     c.appendChild(markRow(w));
     return c;
@@ -704,12 +773,15 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     });
     if(g.为什么)c.appendChild(el("div","nln","为什么是一组："+g.为什么));
     c.appendChild(btTable3(bx.members,bx.full));
+    bx.members.forEach(function(a){var m=bx.full[a];if(m&&m.市值没取到)c.appendChild(el("div","nln","市值没取到（"+a+"）："+m.市值没取到))});   /* 2026-12-25 BSC 同上 */
+    threeLines(g.三样,c);
     var 标=g.标注;
     if(标)c.appendChild(标注面板(标.我&&标.我.判,标.我&&标.我.理由,标.Codex&&标.Codex.判,标.Codex&&标.Codex.理由));
     c.appendChild(markRowGroup(bx.present));
     return c;
   }
   function renderBox(bx,n,bi){
+    if(bx.kind==="person")return personBox(bx,n,bi);
     if(bx.kind==="old")return oldBox(bx.w,n,bi);
     if(bx.kind==="group")return groupBox(bx,n,bi);
     return singleBox(bx.w,n,bi);
@@ -786,6 +858,9 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
   }
 
   /* ---------- 第二个主页面：查完的（两份页面这一段一字不差，只有 getData 各写各的） ---------- */
+  /* 2026-12-27 晚 一庄一框版的两个退回开关：改成 false 就和判断栏之四的页面一样 */
+  var SHOW_FIND=true;   /* 查完卡上多画“最快什么时候能发现”“找法试了哪几条”两行（数据里早就带着，一直没画） */
+  var SHOW_BOX=true;    /* 一个庄一个框的卡：每个起点下面带上你当时勾的和写的备注 */
   var page="今天",doneDays=[],doneCur=null,doneCache={},doneIdx={},doneState="等";
   var DONE_BTN=[["跟","y"],["观察","o"],["不要","n"]],DONE_V=DONE_BTN.map(function(p){return p[0]}); /* “查完的”那页的三种取值 */
   var WORD_WAIT="你勾了要，我再去查，结果在‘查完的’那页",WORD_DONE="已查完，去‘查完的’那页看",WORD_OLD="这是你跟过的庄的新号，不另查钱包";
@@ -863,20 +938,29 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
   function doneCard(w,i){
     var c=el("article","w");c.id="c-"+w.地址;
     var a=el("div","addr");a.appendChild(el("span","n",i+"."));a.appendChild(el("code",null,w.地址));a.appendChild(copyBtn(w.地址));c.appendChild(a);
-    (w.同组||[]).forEach(function(x){var a2=el("div","addr");a2.appendChild(el("span","n","同组"));a2.appendChild(el("code",null,x));a2.appendChild(copyBtn(x));c.appendChild(a2)});
+    (w.同组||[]).forEach(function(x){var a2=el("div","addr");a2.appendChild(el("span","n","同组"));a2.appendChild(el("code",null,x));a2.appendChild(copyBtn(x));c.appendChild(a2);
+      var g2=SHOW_BOX&&w.一庄一框&&(w.同组勾选||{})[x];if(g2)c.appendChild(el("p","miss","这个号你在 "+(g2.哪天的页||"哪天没记")+" 那页勾的“"+(g2.勾||"没勾")+"”；你当时的备注："+(g2.备注||"没写")))});
     if(w.同组&&w.同组.length)c.appendChild(el("p","sub","这 "+(w.同组.length+1)+" 个号是同一个庄，下面的历史钱包、现在在用的钱包是整个庄的；勾一次算整组。"));
     if(w.交得不全&&w.交得不全.length)c.appendChild(el("p","bad","这份交得不全：缺 "+w.交得不全.join("、")));
     (w.提醒||[]).forEach(function(t){c.appendChild(el("p","bad",t))});
     if(w.默认观察)c.appendChild(el("p","sub",w.默认观察));
+    if(w.查完判断){var wy=el("p","why");wy.append("查完判断：",el("b",null,w.查完判断),w.能不能追判断?("｜"+w.能不能追判断):"","　理由："+(w.查完判断理由||"没写"));c.appendChild(wy)}
     var g=w.勾选;
     c.appendChild(el("p","miss",g?("你在 "+(g.哪天的页||"哪天没记")+" 那页勾的“"+(g.勾||"没勾")+"”；你当时的备注："+(g.备注||"没写")):"你当时的备注：勾选记录里没找到这个号"));
     if(w.一句话结论)c.appendChild(el("p","one",w.一句话结论));
-    function rows(pairs){var dl=el("dl");pairs.forEach(function(p){if(w[p[1]]){dl.appendChild(el("dt",null,p[0]));dl.appendChild(el("dd",null,w[p[1]]))}});return dl}
+    function rows(pairs){var dl=el("dl");pairs.forEach(function(p){if(w[p[1]]){dl.appendChild(el("dt",null,p[0]));dl.appendChild(p[2]?el("dd","pline",p[2](w[p[1]])):el("dd",null,w[p[1]]))}});return dl}
+    function perLine(t){return String(t).replace(/；(?=第\s*\d)/g,"\n")}   /* 一条找法一行，字不动 */
     var d1=rows([["历史钱包结论","历史钱包结论"]]);if(d1.children.length)c.appendChild(d1);
     c.appendChild(listBox("历史钱包（这个人以前用过的号，各自赚不赚看下面那几样）",w.历史钱包));
     c.appendChild(listBox("现在在用的钱包",w.现在在用的钱包));
-    var d2=rows([["能不能追","能不能追"],["怎么盯","怎么盯"],["每天多少点","多少点"],["拿不准的地方","拿不准的地方"]]);if(d2.children.length)c.appendChild(d2);
-    if(w.回测){var tf={};tf[w.地址]={回测:w.回测};c.appendChild(el("p","sub","回测（材料里现成的，它自己赚／我跟能赚／收益率）"));c.appendChild(btTable3([w.地址],tf))}
+    var d2=rows([["能不能追","能不能追"],["怎么盯","怎么盯"]].concat(SHOW_FIND?[["最快什么时候能发现","最快什么时候能发现"],["找法试了哪几条","找法试了哪几条",perLine]]:[],[["每天多少点","多少点"],["拿不准的地方","拿不准的地方"]]));if(d2.children.length)c.appendChild(d2);
+    if(w.回测来源){   /* 查完单里交来的回测：可能是一句话、不是数，照原样写，不进数字表 */
+      c.appendChild(el("p","sub","回测（"+w.回测来源+"里交来的，不是早上那页的旧数）"));
+      var hb=w.回测||{},hd=el("dl"),hv=function(v,f){return typeof v==="number"?f(v):String(v)};
+      [["它自己赚","它自己赚的",moneyU],["我跟能赚","照搬净赚",moneyU],["收益率","收益率",rateU]].forEach(function(p){var v=hb[p[1]];if(v!=null&&v!==""){hd.appendChild(el("dt",null,p[0]));hd.appendChild(el("dd",null,hv(v,p[2])))}});
+      if(w.回测说明){hd.appendChild(el("dt",null,"怎么算的"));hd.appendChild(el("dd",null,w.回测说明))}
+      c.appendChild(hd);
+    }else if(w.回测){var tf={};tf[w.地址]={回测:w.回测};c.appendChild(el("p","sub","回测（材料里现成的，它自己赚／我跟能赚／收益率）"));c.appendChild(btTable3([w.地址],tf))}
     var pre=null;
     if(w.全文){
       var fb=el("button","copy more","看全文");fb.type="button";pre=el("pre","full",w.全文);pre.hidden=true;
@@ -896,14 +980,28 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     var ws=d.钱包||[],wait=d.在查||[];
     var n=ws.filter(function(w){var m=marks[doneKey(w.地址)];return m&&DONE_V.indexOf(m.勾)>=0}).length;
     if(d.概览)S.appendChild(el("span",null,d.概览));
-    var l1=el("span");l1.append(doneCur+" 这页给你看 ",el("b",null,ws.length)," 个，你已经勾了 ",el("b",null,n)," 个；在查还没出的 ",el("b",null,wait.length)," 个。");S.appendChild(l1);
-    var hid=(d.没找到清零已拿掉||[]).filter(function(x){return x&&x.地址});
+    var l1=el("span");l1.append(doneCur+" 这页给你看 ",el("b",null,ws.length)," 个，你已经勾了 ",el("b",null,n)," 个；在查还没出的 ",el("b",null,waitMove(wait).留.length)," 个。");S.appendChild(l1);
+    var hidAll=(d.没找到清零已拿掉||[]).filter(function(x){return x&&x.地址}),byJ=function(x){return /^判断栏写的/.test(x.原因||"")},hj=hidAll.filter(byJ);
+    if(hj.length){var hq=el("span","gone");hq.append("这几个查完定的是“不要不列”，下面不出卡：");hj.forEach(function(x,i){if(i)hq.append("；");hq.appendChild(el("code",null,x.地址));hq.append(" "+String(x.原因).replace(/^判断栏写的“不要不列”：/,""))});S.appendChild(hq)}
+    var hid=hidAll.filter(function(x){return !byJ(x)});
     if(hid.length){var hz=el("span","gone");hz.append("这几个没找到关联钱包、余额也清零，已按不要、下面不列：");hid.forEach(function(x,i){if(i)hz.append("；");hz.appendChild(el("code",null,x.地址))});S.appendChild(hz)}
     var gone=(d.追踪不到已拿掉||[]).filter(function(x){return x&&x.地址});
     if(gone.length){var g=el("span","gone");g.append("这几个追踪不到、已拿掉：");gone.forEach(function(x,i){if(i)g.append("；");g.appendChild(el("code",null,x.地址));g.append(" "+(x.原因||"原因没写"))});S.appendChild(g)}
     (d.顶栏||[]).forEach(function(t){S.appendChild(el("span",/注意|不全|读不了/.test(t)?"warn":null,t))});
     S.appendChild(el("span","note","生成时间 "+(d.生成||"")+"。这一页的跟／观察／不要和第一页的分开记。"));
     return d;
+  }
+  /* 2026-12-27 按查完那天出：旧页的数据不动，只在看旧页时把“在查”的分开——后来查完的指过去，还没出的归最新那页列，免得两页重复；
+     两头都对不上的照旧列着，不会不见 */
+  function waitMove(wait){
+    var r={留:[],完:[],挪:[]};if(doneCur===doneDays[0]||!wait.length){r.留=wait;return r}
+    var at={},nw={};
+    doneDays.filter(function(x){return x>doneCur}).sort().reverse().forEach(function(x){var v=doneCache[x]||{};
+      (v.没找到清零已拿掉||[]).concat(v.追踪不到已拿掉||[]).forEach(function(y){at[y.地址]={在:x,不列:true}});
+      (v.钱包||[]).forEach(function(w){[w.地址].concat(w.同组||[]).forEach(function(a){at[a]={在:x,卡:w.地址}})})});
+    ((doneCache[doneDays[0]]||{}).在查||[]).forEach(function(y){nw[y.地址]=1});
+    wait.forEach(function(x){if(at[x.地址])r.完.push(Object.assign({地址:x.地址},at[x.地址]));else if(nw[x.地址])r.挪.push(x);else r.留.push(x)});
+    return r;
   }
   function renderDone(){
     var act=document.activeElement;if(act&&act.tagName==="TEXTAREA"&&$("page2").contains(act))return; /* 正在写备注时不重画 */
@@ -912,12 +1010,25 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     var d=doneSum();if(!d)return;
     var ws=d.钱包||[],wait=d.在查||[];
     if(!ws.length)L.appendChild(el("p","note","这一天还没有查完的钱包。"));
-    ws.forEach(function(w,i){L.appendChild(doneCard(w,i+1))});
+    /* 有带判断栏的那天，四档各出一个小标题、写几个；没带的老数据不出标题，和以前一样 */
+    var four=ws.some(function(w){return w.查完判断||w.分类==="丁"}),dn=null,DANG={丙:["需要你看",""],丁:["先不要",d.观察只认他勾?"卡照样给你看，勾了“观察”才会接着盯":"你想跟或观察照样可以勾"],乙:d.观察只认他勾?["放观察","你自己勾过观察的"]:["默认观察","默认放进观察表，不同意就勾别的"]};
+    function nums(k){var n=0;ws.forEach(function(w){if(w.分类===k)n+=1+(w.同组||[]).length});return n}
+    ws.forEach(function(w,i){
+      if(four&&w.分类!==dn&&DANG[w.分类]){dn=w.分类;var dh=el("h2","dang",DANG[dn][0]),z=ws.filter(function(x){return x.分类===dn}),zn=nums(dn);
+        dh.appendChild(el("small",null,zn+" 个"+(z.length!==zn?("，并成 "+z.length+" 张卡"):"")+(DANG[dn][1]?("｜"+DANG[dn][1]):"")));L.appendChild(dh)}
+      L.appendChild(doneCard(w,i+1))});
+    var moved=waitMove(wait);wait=moved.留;
+    if(moved.完.length){
+      var h9=el("h2",null,"当时在查，后来查完了");h9.appendChild(el("small",null,moved.完.length+" 个"));L.appendChild(h9);
+      var u9=el("ul","lst");moved.完.forEach(function(x){var li=el("li");li.appendChild(el("code",null,x.地址));li.append(" 查完了，在 "+x.在+" 那页"+(x.不列?"（没出卡，只在页顶列着）":"")+" ");
+        var b=el("button","copy","去看");b.type="button";b.onclick=function(){goDone(x.在,x.卡||x.地址)};li.appendChild(b);u9.appendChild(li)});L.appendChild(u9);
+    }
+    if(moved.挪.length)L.appendChild(el("p","note","当时还在查的另有 "+moved.挪.length+" 个，到现在也没出，都挪到最新的 "+doneDays[0]+" 那页接着列，这里不重复。"));
     if(wait.length){
       var h=el("h2",null,"在查，还没出");h.appendChild(el("small",null,wait.length+" 个"));L.appendChild(h);
       var ul=el("ul","lst");
       wait.forEach(function(x){var li=el("li");li.appendChild(el("code",null,x.地址));
-        li.append(" 在查，还没出"+(x.哪天勾的?("｜"+x.哪天勾的+" 那页勾的要"):"")+(x.备注?("｜你的备注："+x.备注):""));ul.appendChild(li)});
+        li.append((x.交在?(" 结果交上来了（"+x.交在+"），还没上页"):" 在查，还没出")+(x.哪天勾的?("｜"+x.哪天勾的+" 那页勾的要"):"")+(x.备注?("｜你的备注："+x.备注):""));ul.appendChild(li)});
       L.appendChild(ul);
     }
   }
@@ -980,6 +1091,26 @@ a.out{font-size:13px;color:var(--muted);cursor:pointer;text-decoration:underline
     renderOld(L);
     if(data.到期拿掉&&data.到期拿掉.length){
       L.appendChild(el("p","note","再看名单里盯满 7 天没判出来、今天拿掉的 "+data.到期拿掉.length+" 个："+data.到期拿掉.map(function(x){return x.地址}).join("、")));
+    }
+    /* 2026-12-25 S035：只开了号还没真用——不出卡，只在末尾列一行＋每号一行完整地址加庄名（新认的/以前标的分开标） */
+    if(data["只开了号还没真用"]&&data["只开了号还没真用"].length){
+      var zk=data["只开了号还没真用"],d3=el("details",["zhikai"].join(" "));
+      var s3=el("summary",null,"只开了号还没真用 "+zk.length+" 个（庄开了号、打了点钱，只做了几笔零头买入，还没真买卖——不当在用号、第一页不出卡，等它真买卖再出卡）");
+      d3.appendChild(s3);d3.open=true;   /* 2026-12-25 专管：默认展开，完整地址直接看得到（用户要“带完整地址”） */
+      var 新认=zk.filter(function(x){return !x.以前标的}),以前=zk.filter(function(x){return x.以前标的});
+      function zkList(arr,bt){
+        if(!arr.length)return;
+        d3.appendChild(el("div","nln",bt+"（"+arr.length+" 个）："));
+        var ul3=el("ul");
+        arr.forEach(function(x){
+          var li=el("li",null,"");li.appendChild(el("code","nad",x.地址));li.appendChild(copyBtn(x.地址));
+          li.appendChild(el("span","ngray","　"+(x.庄||"")+(x.原因?("｜"+x.原因):"")));
+          ul3.appendChild(li);
+        });
+        d3.appendChild(ul3);
+      }
+      zkList(新认,"这次新认的");zkList(以前,"以前标过的");
+      L.appendChild(d3);
     }
     if(page==="查完")renderDone();
   }
